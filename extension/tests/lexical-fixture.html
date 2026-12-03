@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>artt • editor Lexical de teste</title>
+<style>
+  body { margin: 32px; font: 16px/1.4 Arial, sans-serif; }
+  [data-testid="conversation-compose-box-input"] { width: 620px; min-height: 120px; border: 1px solid #777; padding: 12px; }
+  [data-testid="conversation-compose-box-input"] p { margin: 0 0 8px; }
+  #other { margin-top: 25px; }
+</style>
+<h1>Editor Lexical local</h1>
+<div id="lexical" role="textbox" data-testid="conversation-compose-box-input" data-lexical-editor="true" contenteditable="true"></div>
+<textarea id="other">Não modificar.</textarea>
+<script src="lexical-fixture.bundle.js"></script>
+</html>

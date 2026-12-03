@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "artt • Corretor de Português",
+  "version": "0.1.0",
+  "description": "Revise português com motor local e melhoria opcional por IA local, sem enviar textos à nuvem.",
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": ["http://127.0.0.1:8081/*"],
+  "background": {"service_worker": "background.js"},
+  "action": {
+    "default_title": "artt • Corretor de Português",
+    "default_popup": "popup.html",
+    "default_icon": {"16": "icons/artt-16.png", "32": "icons/artt-32.png", "128": "icons/artt-128.png"}
+  },
+  "icons": {"16": "icons/artt-16.png", "32": "icons/artt-32.png", "128": "icons/artt-128.png"},
+  "content_scripts": [{
+    "matches": ["http://*/*", "https://*/*"],
+    "js": ["text-utils.js", "content.js"],
+    "run_at": "document_idle",
+    "all_frames": true
+  }],
+  "content_security_policy": {"extension_pages": "script-src 'self'; object-src 'self'; connect-src http://127.0.0.1:8081"}
+}

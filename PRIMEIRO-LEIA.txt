@@ -1,0 +1,22 @@
+artt • Corretor de Português
+Versão inicial 0.1.0 — 11/10/2026
+
+Este pacote contém uma extensão Chrome/Edge e um aplicativo nativo macOS.
+Os dois usam o mesmo motor LanguageTool instalado no seu computador.
+O motor é baixado durante a instalação; não está incluído neste ZIP.
+
+COMECE PELO ARQUIVO README.md, que explica os requisitos e a instalação.
+
+O aplicativo macOS será compilado no seu próprio Mac. Este pacote não é
+um aplicativo binário assinado ou notarizado pela Apple. O código nativo
+precisa ser validado no Mac antes de uso regular.
+
+A revisão no navegador funciona em campos de texto compatíveis. No Mac,
+use a seleção de texto e o atalho Control + Option + R. Não há garantia
+de integração em todos os aplicativos: alguns não expõem o texto ou não
+aceitam substituição pela API de Acessibilidade. Nesses casos, use o editor
+artt para revisar, copiar e colar o texto corrigido.
+
+As correções dependem das regras abertas do LanguageTool; os recursos de
+IA, sinônimos e recursos exclusivos Premium do serviço não fazem parte
+deste pacote. O produto artt não é afiliado ao LanguageTool.

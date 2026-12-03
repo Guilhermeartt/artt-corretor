@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>artt — Guia do corretor local</title>
+<style>
+:root{--bg:#F6F5F0;--panel:#fff;--ink:#111110;--muted:#66655B;--line:#DEDCD0;--accent:#FFD500;--on-accent:#111110;--soft:#FFF3A6;--signal:#FFD500;--warning:#6B4A00;--warnbg:#FFF3D9;--hero:#111110;--hero-ink:#F5F4EC;--hero-muted:#B5B4A8;--hero-line:#3A3A34;--radius:6px;font-family:'Archivo','Helvetica Neue',Helvetica,Arial,system-ui,sans-serif;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not(.light){--bg:#0C0C0B;--panel:#161614;--ink:#F5F4EC;--muted:#A3A297;--line:#2C2C28;--soft:#2E2900;--warning:#F4D28D;--warnbg:#3A2E10;--hero:#1F1F1C;color-scheme:dark}}
+:root.dark{--bg:#0C0C0B;--panel:#161614;--ink:#F5F4EC;--muted:#A3A297;--line:#2C2C28;--soft:#2E2900;--warning:#F4D28D;--warnbg:#3A2E10;--hero:#1F1F1C;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:24px}body{margin:0;background:var(--bg);color:var(--ink);line-height:1.6;font-size:16px}a{color:var(--ink);text-decoration-color:var(--accent);text-decoration-thickness:2px;text-underline-offset:4px}button{font:inherit;cursor:pointer}button,a{touch-action:manipulation}button:focus-visible,a:focus-visible{outline:3px solid var(--ink);outline-offset:4px}button{min-height:44px}h1,h2,h3,p{margin-top:0}h1{font-weight:900;font-size:clamp(40px,5vw,64px);line-height:1.05;letter-spacing:-.05em;max-width:12ch;margin-bottom:24px}h2{font-weight:900;font-size:32px;line-height:1.15;letter-spacing:-.035em;margin-bottom:16px}h3{font-size:20px;line-height:1.3;margin-bottom:12px}p{max-width:72ch}small,.small{font-size:14px}.muted{color:var(--muted)}.layout{display:grid;grid-template-columns:232px minmax(0,1fr);max-width:1600px;margin:auto}.sidebar{padding:40px 24px;border-right:1px solid var(--line);height:100vh;position:sticky;top:0;display:flex;flex-direction:column;gap:32px}.logo{font-size:40px;font-weight:900;letter-spacing:-3px;line-height:1}.logo span{color:var(--accent)}.eyebrow{text-transform:uppercase;font-size:12px;letter-spacing:.13em;font-weight:700;margin-bottom:16px;color:var(--ink);display:inline-block;background:linear-gradient(var(--accent),var(--accent)) 0 100%/100% 6px no-repeat}nav{display:flex;flex-direction:column;gap:8px}nav a{text-decoration:none;color:var(--muted);padding:8px 12px;border-radius:8px}nav a:hover{background:var(--accent);color:var(--on-accent)}.side-bottom{margin-top:auto;font-size:12px;color:var(--muted)}main{padding:40px 48px 64px;min-width:0}.topbar{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:48px}.badge{display:inline-flex;align-items:center;gap:8px;font-size:12px;line-height:1.4;font-weight:700;padding:6px 10px;border-radius:4px;background:var(--accent);color:var(--on-accent)}.badge.warn{background:var(--warnbg);color:var(--warning)}.ghost{background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:8px 16px}.ghost:hover{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}.hero{display:grid;grid-template-columns:1.15fr 1fr;gap:32px;align-items:center}.lead{font-size:20px;color:var(--muted);max-width:50ch}.cta{display:inline-flex;align-items:center;min-height:48px;background:var(--accent);color:var(--on-accent);border-radius:6px;padding:12px 24px;text-decoration:none;font-weight:650}.hero-visual{background:var(--hero);border-radius:6px;border-top:6px solid var(--accent);padding:32px;color:var(--hero-ink);min-height:328px;display:flex;flex-direction:column;justify-content:center}.hero-visual .muted{color:var(--hero-muted)}.sample{font-size:25px;line-height:1.7;letter-spacing:-.02em}.under{text-decoration:underline wavy #edba7f;text-underline-offset:6px}.suggestion{border-top:1px solid var(--hero-line);padding-top:24px;margin-top:16px;display:flex;align-items:center;justify-content:space-between;gap:16px}.suggestion strong{color:var(--signal)}.sample-label{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--hero-muted);margin-bottom:16px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:32px 0 64px}.stat,.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:24px}.stat strong{display:block;font-size:28px;letter-spacing:-.035em;line-height:1.3}.stat span{display:block;font-size:14px;color:var(--muted);margin-top:8px}section{margin-top:64px}.section-head{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;margin-bottom:24px}.section-head p{margin-bottom:0;color:var(--muted)}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:24px}.flow .card{padding:24px 16px;position:relative}.flow .card:not(:last-child):after{content:'→';position:absolute;right:-17px;top:30px;z-index:1;color:var(--muted);background:var(--bg);font-size:20px}.step-no{font-size:12px;color:var(--muted);font-weight:750;display:block;margin-bottom:16px}.flow h3{font-size:16px}.flow p{font-size:14px;color:var(--muted);margin-bottom:0}.callout{border-left:6px solid var(--accent);background:var(--soft);padding:16px 24px;border-radius:0 6px 6px 0;margin:24px 0}.callout p:last-child{margin-bottom:0}.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0}.tabs button{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 16px;color:var(--muted)}.tabs button[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}.tab-panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:32px}.tab-panel[hidden]{display:none}.tab-panel .grid2{gap:32px}.steps{padding:0;list-style:none;counter-reset:steps}.steps li{counter-increment:steps;position:relative;padding-left:40px;margin-bottom:24px}.steps li:before{content:counter(steps);position:absolute;left:0;top:0;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:14px;font-weight:800}.steps strong{display:block}.steps p{margin:4px 0 0;color:var(--muted)}.limit{padding:24px;background:var(--bg);border-radius:6px}.limit ul{padding-left:20px;color:var(--muted)}li+li{margin-top:8px}kbd,code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.86em;overflow-wrap:anywhere}kbd{padding:4px 8px;background:var(--soft);border:1px solid var(--line);border-radius:6px;white-space:nowrap}.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:6px}table{width:100%;border-collapse:collapse;background:var(--panel);text-align:left;font-size:14px}th,td{padding:16px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em;background:var(--soft)}tr:last-child td{border-bottom:0}details{border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:16px 24px;margin-bottom:12px}summary{cursor:pointer;min-height:32px;font-weight:650}details p{margin:16px 0 8px;color:var(--muted)}footer{margin-top:64px;padding-top:24px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:24px;font-size:14px;color:var(--muted)}.linklist{display:flex;gap:16px;flex-wrap:wrap}.skip{position:absolute;left:12px;top:-80px;background:var(--panel);padding:12px;z-index:10}.skip:focus{top:12px}
+@media(max-width:1100px){.layout{grid-template-columns:184px 1fr}.sidebar{padding:32px 16px}main{padding:32px}.hero{grid-template-columns:1fr}.hero-visual{min-height:auto}.flow{grid-template-columns:1fr 1fr}.flow .card:nth-child(2):after{display:none}}
+@media(max-width:760px){.layout{display:block}.sidebar{height:auto;position:static;border-right:0;border-bottom:1px solid var(--line);padding:24px;gap:16px}.sidebar nav{flex-direction:row;flex-wrap:wrap;gap:0}.sidebar nav a{padding:8px 12px;font-size:14px}.side-bottom{display:none}main{padding:24px}.topbar{margin-bottom:32px}.grid2,.stats{grid-template-columns:1fr}.stats{gap:12px;margin-bottom:48px}.stat{padding:16px 24px}.stat strong{font-size:25px}.tab-panel{padding:24px}.section-head{display:block}.section-head>.badge{margin-top:12px}section{margin-top:48px}footer{flex-direction:column}.hero-visual{padding:24px}.flow{grid-template-columns:1fr}.flow .card:after{display:none}}
+@media(max-width:760px){.table-wrap{overflow:visible}table,tbody,tr,td{display:block;width:100%}thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}tr{padding:16px 24px;border-bottom:1px solid var(--line)}tr:last-child{border-bottom:0}td{padding:8px 0;border:0}td:before{content:attr(data-label);display:block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:4px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}@media print{.sidebar,.topbar button,.tabs{display:none}.layout{display:block}main{padding:0}.tab-panel[hidden]{display:block}.tab-panel{margin-bottom:16px}body{background:white;color:#182823}section{break-inside:avoid}.hero-visual{color:#182823;background:#e7efe7}.hero-visual .muted,.sample-label{color:#53635b}.suggestion strong{color:#175740}a{color:inherit}.stats{margin-bottom:24px}}
+
+.js .reveal{opacity:0;transform:translateY(14px);transition:opacity .55s ease,transform .55s ease}
+.js .reveal.in{opacity:1;transform:none}
+nav a{position:relative;transition:background .15s,color .15s}
+nav a.on{color:var(--ink);font-weight:700;box-shadow:inset 3px 0 0 var(--accent)}
+.cta{transition:transform .15s,filter .15s}.cta:hover{filter:brightness(.95);transform:translateY(-2px)}
+.card,.stat{transition:transform .2s,border-color .2s}.card:hover,.stat:hover{transform:translateY(-3px);border-color:var(--ink)}
+.under{transition:text-decoration-color .3s}.hero-visual .sample b{background:var(--accent);color:var(--on-accent);padding:0 .15em}
+.caret{display:inline-block;width:2px;height:.9em;background:var(--accent);margin-left:2px;vertical-align:-.1em;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.js .reveal{opacity:1;transform:none;transition:none}.card:hover,.stat:hover,.cta:hover{transform:none}.caret{animation:none}}
+
+.sx{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:24px;overflow:hidden}
+.sx-pipe{list-style:none;margin:0 0 24px;padding:0;display:grid;grid-template-columns:repeat(4,1fr);position:relative}
+.sx-pipe li{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;padding-top:30px;color:var(--muted);transition:color .3s}
+.sx-pipe li b{font-size:14px;color:inherit}.sx-pipe li span{font-size:12px}
+.sx-pipe li:before{content:"";position:absolute;top:9px;left:-50%;width:100%;height:2px;background:var(--line)}
+.sx-pipe li:first-child:before{display:none}
+.sx-pipe li.done:before,.sx-pipe li.on:before{background:var(--ink)}
+.sx-n{position:absolute;top:0;left:50%;margin-left:-10px;width:20px;height:20px;border-radius:50%;background:var(--panel);border:2px solid var(--line);z-index:1;transition:all .3s}
+.sx-pipe li.done{color:var(--ink)}.sx-pipe li.done .sx-n{border-color:var(--ink);background:var(--ink)}
+.sx-pipe li.on{color:var(--ink)}.sx-pipe li.on .sx-n{border-color:var(--ink);background:var(--accent);box-shadow:0 0 0 5px var(--soft)}
+.sx-packet{position:absolute;top:4px;left:0;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--accent);border:2px solid var(--ink);z-index:2;opacity:0;transition:left .7s cubic-bezier(.5,0,.2,1),opacity .2s}
+.sx-packet.show{opacity:1}
+.sx-main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px}
+.sx-editor,.sx-side{background:var(--bg);border:1px solid var(--line);border-radius:var(--radius);padding:20px;min-width:0}
+.sx-label{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.sx-count{background:var(--accent);color:var(--on-accent);border-radius:99px;padding:0 8px;font-size:11px;line-height:18px}
+.sx-text{font-size:clamp(20px,2.6vw,28px);line-height:1.55;min-height:3.3em;margin:0 0 16px;max-width:none;overflow-wrap:anywhere}
+.sx-text.typing:after{content:"";display:inline-block;width:2px;height:1em;background:var(--ink);margin-left:2px;vertical-align:-.12em;animation:blink 1s steps(2) infinite}
+.sx-text .w{border-radius:3px;transition:background .15s}.sx-text .hot{background:var(--soft)}
+.sx-text .u-s{text-decoration:underline wavy #d6303f;text-underline-offset:7px;text-decoration-thickness:1.5px}
+.sx-text .u-g{text-decoration:underline wavy #e08a00;text-underline-offset:7px;text-decoration-thickness:1.5px}
+.sx-text .fixed{background:var(--soft);animation:sxflip .5s ease-out}
+@keyframes sxflip{from{transform:translateY(-8px);opacity:0;background:var(--accent)}to{transform:none;opacity:1}}
+.sx-rules{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;min-height:26px;opacity:0;transition:opacity .3s}
+.sx-rules.show{opacity:1}
+.sx-rules span{font-size:12px;border:1px solid var(--line);border-radius:4px;padding:3px 8px;color:var(--muted);transition:all .25s}
+.sx-rules span.ok{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}
+.sx-rules em{font-style:normal;font-size:12px;color:var(--muted);padding:4px 0}
+.sx-status{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+.sx-status i{width:9px;height:9px;border-radius:50%;background:#2fb36b;flex:none;transition:background .3s}
+.sx-status i.busy{background:var(--accent);box-shadow:0 0 0 2px var(--ink)}
+.sx-bar{flex:1 1 90px;height:4px;background:var(--line);border-radius:2px;overflow:hidden;opacity:0;transition:opacity .2s}
+.sx-bar.show{opacity:1}.sx-bar b{display:block;height:100%;width:0;background:var(--accent);box-shadow:0 0 0 1px var(--ink) inset}
+.sx-empty{margin:0;color:var(--muted);font-size:14px}
+#sx-cards{display:flex;flex-direction:column;gap:10px}
+.sx-card{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:6px;padding:12px 14px;animation:sxrise .35s ease-out both;transition:opacity .3s}
+@keyframes sxrise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.sx-card small{display:block;font-size:10px;font-weight:700;letter-spacing:.1em;color:var(--muted)}
+.sx-card strong{display:block;font-size:16px;margin:2px 0}.sx-card p{margin:0 0 8px;font-size:13px;color:var(--muted)}
+.sx-card .alts{display:flex;gap:6px;flex-wrap:wrap}
+.sx-card .alts span{font-size:13px;font-weight:600;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:3px 10px;transition:all .15s}
+.sx-card .alts span.press{background:var(--accent);color:var(--on-accent);transform:scale(.94)}
+.sx-card.done{opacity:.55}.sx-card.done:after{content:"Aplicada por você ✓";display:block;margin-top:8px;font-size:12px;font-weight:700}
+.sx-cursor{position:absolute;left:0;top:0;width:22px;height:22px;z-index:5;pointer-events:none;opacity:0;transition:transform .6s cubic-bezier(.4,0,.2,1),opacity .2s;background:no-repeat center/contain url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 2l15 9-6.500 1.800L9.500 20z' fill='%23111110' stroke='%23FFD500' stroke-width='1.600' stroke-linejoin='round'/></svg>")}
+.sx-cursor.show{opacity:1}
+.sx-caption{margin-top:20px;border-left:6px solid var(--accent);background:var(--soft);padding:14px 20px;border-radius:0 6px 6px 0}
+.sx-stepname{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px}
+.sx-caption p{margin:0;max-width:none}
+.sx-controls{display:flex;flex-direction:column;gap:14px;margin-top:20px}
+.sx-btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sx-btns button{background:transparent;border:1.5px solid var(--ink);color:var(--ink);border-radius:6px;padding:6px 14px;font-weight:600;transition:background .15s,color .15s}
+.sx-btns button:hover{background:var(--ink);color:var(--bg)}
+.sx-btns button.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.sx-speed{margin-left:auto;font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:center}
+.sx-speed select{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px;font:inherit}
+.sx-chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.sx-chips li{margin:0}.sx-chips button{border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:99px;padding:4px 12px;font-size:13px;min-height:32px;transition:all .15s}
+.sx-chips button[aria-current=step]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sx-chips button.seen{color:var(--ink);border-color:var(--ink)}
+@media(max-width:760px){.sx{padding:16px}.sx-main{grid-template-columns:1fr}.sx-pipe li span{display:none}.sx-pipe li b{font-size:12px}.sx-speed{margin-left:0}}
+@media(prefers-reduced-motion:reduce){.sx-packet,.sx-cursor{transition:none}.sx-card,.sx-text .fixed{animation:none}}
+.health-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.health-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:24px}.health-card h3{margin:12px 0 8px}.health-card p{margin-bottom:0;color:var(--muted)}.health-state{display:inline-flex;background:var(--soft);border:1px solid var(--line);border-radius:99px;padding:4px 10px;font-size:12px;font-weight:700}.health-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--muted);font-size:14px}.health-path{overflow-wrap:anywhere}.health-list{margin:0;padding-left:20px}.health-list li{margin-bottom:8px}.health-list code{font-size:13px}
+@media(max-width:980px){.health-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<div class="layout">
+<aside class="sidebar"><div><div class="logo">artt<span>.</span></div><p class="small muted" style="margin:12px 0 0">Corretor de português</p></div><nav aria-label="Seções do guia"><a href="#visao">Visão geral</a><a href="#saude">Saúde e arquivos</a><a href="#animacao">Passo a passo</a><a href="#funciona">Como funciona</a><a href="#integracoes">Onde usar</a><a href="#ativacao">Ativar no Mac</a><a href="#ia">IA conservadora</a><a href="#validacao">Verificação</a><a href="#duvidas">Dúvidas</a></nav><div class="side-bottom">GUIA LOCAL<br>11 de outubro de 2026<br><br>Última verificação registrada abaixo.<br>Saúde atual no app artt.</div></aside>
+<main id="conteudo">
+<div class="topbar"><span class="badge">Manual + relatório de implementação</span><button class="ghost" id="theme" aria-pressed="false">Tema escuro</button></div>
+<div class="hero" id="visao"><div><p class="eyebrow">Escreva. Revise. Escolha.</p><h1>Seu português,<br>mais claro.</h1><p class="lead">Um corretor local para acompanhar a escrita no navegador e revisar trechos dos aplicativos do Mac.</p><a class="cta" href="#integracoes">Ver como usar →</a><p class="small muted" style="margin-top:16px">Você decide quais sugestões aplicar.</p></div><div class="hero-visual" aria-label="Exemplo ilustrativo de uma sugestão, não uma análise ao vivo"><div class="sample-label">Exemplo ilustrativo</div><p class="sample">Nós <span class="under">vai</span> revisar<br>este texto juntos.</p><div class="suggestion"><div><span class="small muted">Concordância verbal</span><br><strong>vai → vamos</strong></div><span aria-hidden="true" style="font-size:32px">↗</span></div></div></div>
+<div class="stats"><div class="stat"><strong>Local</strong><span>Ortografia e gramática processadas no computador.</span></div><div class="stat"><strong>pt-BR · pt-PT</strong><span>Português do Brasil ou de Portugal.</span></div><div class="stat"><strong>20.000</strong><span>Unidades UTF-16 por revisão. Emoji pode contar como duas.</span></div></div>
+
+<section id="saude" aria-labelledby="saude-titulo"><div class="section-head"><div><p class="eyebrow">Configuração final</p><h2 id="saude-titulo">Saúde do sistema e localização.</h2><p>Última verificação local registrada em <time datetime="2026-10-11T19:10:56-03:00">11/10/2026 às 19h10 (Brasília)</time>. Esta página é um relatório: o estado abaixo pode ter mudado desde então.</p></div><span class="badge">Registro datado</span></div>
+<div class="health-grid" aria-label="Estado na última verificação"><article class="health-card"><span class="health-state">Verificado às 19h10</span><h3>Corretor + LanguageTool</h3><p><strong>Ativos no registro.</strong> O motor artt respondeu <code>status: ok</code> em <code>127.0.0.1:8081/v1/health</code>, cujo estado confirma o processo LanguageTool. A API de idiomas em <code>127.0.0.1:8082/v2/languages</code> também respondeu 200 na verificação final.</p></article><article class="health-card"><span class="health-state">Verificado às 19h10</span><h3>Ollama local</h3><p><strong>Ativo no registro.</strong> A API em <code>127.0.0.1:11434</code> listou os modelos Qwen instalados.</p></article><article class="health-card"><span class="health-state">Verificado às 19h10</span><h3>Qwen3 4B</h3><p><strong>Configurado e baixado.</strong> O motor apontou para <code>qwen3:4b</code>; o Ollama listou o modelo de 2,50 GB. Estava carregado na memória na hora da verificação; pode voltar a repouso automaticamente. Qwen2.5 1.5B segue guardado como modelo adicional.</p></article></div>
+<div class="grid2" style="margin-top:16px"><article class="card"><h3>Verificar agora no Mac</h3><ol class="steps"><li><strong>Abra o artt Corretor</strong><p>Aplicativo em <code>~/Applications/artt Corretor.app</code>.</p></li><li><strong>Abra “Saúde do sistema…”</strong><p>Disponível no menu artt ou no revisor. Clique em <strong>Verificar agora</strong>. O painel atualiza a cada 20 segundos enquanto aberto.</p></li><li><strong>Leia cada linha</strong><p>Motor/LanguageTool, Ollama e Qwen têm estados separados. “Em repouso” indica modelo baixado que será carregado no próximo uso; não indica falha.</p></li></ol><p class="small muted">O painel consulta os serviços locais sem enviar o texto digitado. Esta página aberta por <code>file://</code> não lê essas APIs por causa das restrições de origem do motor; por isso mostra o último registro, sem fingir monitoramento ao vivo.</p></article><article class="card"><h3>Onde está cada parte</h3><ul class="health-list"><li><strong>Projeto e extensão:</strong> <code class="health-path">a pasta do repositório</code> e sua pasta <code>extension/</code>.</li><li><strong>App:</strong> <code class="health-path">~/Applications/artt Corretor.app</code>.</li><li><strong>Motor, configuração de IA e logs:</strong> <code class="health-path">~/Library/Application Support/artt/engine/</code>.</li><li><strong>Ollama e servidor de inferência:</strong> <code class="health-path">~/Library/Application Support/artt/ollama/</code>.</li><li><strong>Pesos Qwen3 4B e Qwen2.5 1.5B:</strong> <code class="health-path">~/Library/Application Support/artt/ollama-models/</code> (manifestos em <code>manifests/</code>, pesos em <code>blobs/</code>).</li><li><strong>Inicialização automática:</strong> <code class="health-path">~/Library/LaunchAgents/com.artt.languagetool.plist</code> e <code class="health-path">~/Library/LaunchAgents/com.artt.ollama.plist</code>.</li></ul><p class="small muted">Se a IA foi instalada em um volume externo, mantenha-o montado para usar o Ollama e Qwen. A revisão por regras pode funcionar sem a IA.</p></article></div></section>
+
+<section id="animacao"><div class="section-head"><div><p class="eyebrow">Passo a passo</p><h2>Veja uma correção acontecer.</h2><p>Uma frase de exemplo faz o caminho completo, da digitação até o clique que aplica cada sugestão. Pause, volte ou escolha uma etapa.</p></div><span class="badge">Exemplo ilustrativo</span></div>
+<div class="sx" id="sx" role="group" aria-label="Animação do processo de correção">
+<ol class="sx-pipe" id="sx-pipe" aria-hidden="true">
+<li><i class="sx-n"></i><b>Campo de texto</b><span>navegador ou app</span></li>
+<li><i class="sx-n"></i><b>Motor artt</b><span>127.0.0.1:8081 · cache</span></li>
+<li><i class="sx-n"></i><b>LanguageTool</b><span>regras locais</span></li>
+<li><i class="sx-n"></i><b>Você</b><span>decide cada alteração</span></li>
+<span class="sx-packet" id="sx-packet"></span></ol>
+<div class="sx-main">
+<div class="sx-editor"><div class="sx-label">Campo de texto</div><p class="sx-text" id="sx-text"></p>
+<div class="sx-rules" id="sx-rules" aria-hidden="true"><span>Ortografia</span><span>Concordância</span><span>Pontuação</span><span>Estilo</span><em id="sx-note"></em></div>
+<div class="sx-status"><i id="sx-dot"></i><span id="sx-status"></span><div class="sx-bar"><b id="sx-bar"></b></div></div></div>
+<div class="sx-side"><div class="sx-label">Sugestões <span class="sx-count" id="sx-count" hidden></span></div><div id="sx-cards" aria-hidden="true"></div><p class="sx-empty" id="sx-empty">As sugestões aparecem aqui.</p></div>
+</div>
+<span class="sx-cursor" id="sx-cursor" aria-hidden="true"></span>
+<div class="sx-caption"><div class="sx-stepname" id="sx-stepname"></div><p id="sx-cap" aria-live="polite"></p></div>
+<div class="sx-controls"><div class="sx-btns"><button id="sx-prev" aria-label="Etapa anterior">←</button><button id="sx-play" class="on" aria-label="Pausar">Pausar</button><button id="sx-next" aria-label="Próxima etapa">→</button><button id="sx-restart" aria-label="Reiniciar">Reiniciar</button><label class="sx-speed">Velocidade <select id="sx-speed"><option value="0.6">0,6×</option><option value="1" selected>1×</option><option value="1.6">1,6×</option></select></label></div>
+<ol class="sx-chips" id="sx-chips"></ol></div>
+</div></section>
+
+<section id="funciona"><div class="section-head"><div><p class="eyebrow">01 / O caminho do texto</p><h2>Um motor. Duas portas de entrada.</h2><p>A extensão e o app utilizam a mesma revisão local. Cada interface apresenta as sugestões no lugar adequado.</p></div></div><div class="flow"><article class="card"><span class="step-no">01 / ENTRADA</span><h3>Texto escolhido</h3><p>Campo em edição no navegador ou trecho enviado ao revisor do Mac.</p></article><article class="card"><span class="step-no">02 / ORQUESTRAÇÃO</span><h3>Motor artt</h3><p>Valida o pedido e coordena o provedor de revisão pelo endereço local.</p></article><article class="card"><span class="step-no">03 / ANÁLISE</span><h3>LanguageTool</h3><p>Regras linguísticas e ortográficas retornam trechos e alternativas.</p></article><article class="card"><span class="step-no">04 / DECISÃO</span><h3>Você aplica</h3><p>A interface confirma o texto original antes de aplicar a sugestão escolhida.</p></article></div><div class="grid2" style="margin-top:16px"><article class="card"><h3>Rapidez com reaproveitamento</h3><p class="muted">O cache da camada artt reaproveita revisões idênticas por um período curto. Textos novos continuam passando pelo motor linguístico. O resultado mantém o contexto completo.</p><p class="small muted" id="cache-detail">128 entradas · 4 MiB de chaves/respostas contabilizadas · validade de 60 s em memória. Smoke test: 1.279,5 ms sem cache → 1,1 ms na repetição do mesmo pedido.</p></article><article class="card"><h3>IA como revisão extra</h3><p class="muted">A ação “Melhorar com IA” usa o Qwen3 4B para propor correções mínimas. O motor confere mudanças e gramática antes de liberar a prévia para você comparar e aceitar.</p><p class="small muted">A revisão durante a digitação usa regras locais. A IA roda apenas após seu pedido e exige conferir a prévia.</p></article></div></section>
+
+<section id="integracoes"><div class="section-head"><div><p class="eyebrow">02 / No seu dia a dia</p><h2>Escolha onde você escreve.</h2><p>O caminho mais direto depende do tipo de campo e dos recursos expostos por cada aplicativo.</p></div></div><div class="tabs" role="tablist" aria-label="Integrações"><button id="tab-browser" role="tab" aria-selected="true" aria-controls="browser" tabindex="0">Navegador</button><button id="tab-mac" role="tab" aria-selected="false" aria-controls="mac" tabindex="-1">Apps do Mac</button><button id="tab-word" role="tab" aria-selected="false" aria-controls="word" tabindex="-1">Word</button><button id="tab-chatgpt" role="tab" aria-selected="false" aria-controls="chatgpt" tabindex="-1">ChatGPT</button></div>
+<article class="tab-panel" id="browser" role="tabpanel" aria-labelledby="tab-browser" tabindex="0"><div class="grid2"><div><span class="badge">Chrome e Edge · extensão</span><h3 style="margin-top:24px">Sugestões enquanto você escreve</h3><ol class="steps"><li><strong>Carregue a extensão</strong><p>Abra <code>chrome://extensions</code> ou <code>edge://extensions</code>. Ative o modo de desenvolvedor e carregue a pasta <code>extension</code> sem compactação.</p></li><li><strong>Recarregue a página</strong><p>Escreva em um campo elegível e faça uma pausa de aproximadamente 700 ms.</p></li><li><strong>Escolha uma sugestão</strong><p>Clique no indicador artt ou no sublinhado. Aplique a alternativa desejada ou copie a sugestão quando o editor exigir.</p></li></ol></div><div class="limit"><h3>O que muda por editor</h3><ul><li><strong>Inputs e textareas:</strong> aplicação direta com verificação do texto.</li><li><strong>Contenteditable simples:</strong> correção localizada, preservando formatação ao redor.</li><li><strong>ChatGPT web:</strong> clique na sugestão para substituir diretamente no compositor ProseMirror; o texto é conferido antes da alteração.</li><li><strong>Outros editores com modelo próprio:</strong> copie a sugestão e aplique manualmente.</li><li><strong>Canvas, PDFs e páginas internas:</strong> sem correção inline. Use o revisor manual.</li></ul><p class="small muted">O popup também tem um editor manual. Pausas por site e dicionário são configurados na extensão.</p></div></div></article>
+<article class="tab-panel" id="mac" role="tabpanel" aria-labelledby="tab-mac" tabindex="0" hidden><div class="grid2"><div><span class="badge">App nativo · barra de menus</span><h3 style="margin-top:24px">Revisar uma seleção</h3><ol class="steps"><li><strong>Ative a Acessibilidade</strong><p>Em Ajustes do Sistema → Privacidade e Segurança → Acessibilidade, habilite artt Corretor.</p></li><li><strong>Selecione o texto no aplicativo</strong><p>Use <kbd>Control + Option + R</kbd> ou “Revisar seleção” no menu artt.</p></li><li><strong>Revise e devolva</strong><p>Aceite as sugestões no revisor. Use “Substituir seleção original” quando o destino permitir, ou “Copiar texto revisado”.</p></li></ol></div><div class="limit"><h3>Três caminhos de uso</h3><ul><li><strong>Seleção por Acessibilidade:</strong> depende de o aplicativo expor texto selecionado e permitir sua alteração.</li><li><strong>Serviços → Revisar com artt:</strong> disponível em aplicativos compatíveis com Serviços do macOS.</li><li><strong>Copiar e colar:</strong> opção manual para qualquer aplicativo que aceite texto.</li></ul><p class="small muted"><strong>Atalhos no revisor:</strong> <kbd>⌘↩</kbd> revisar · <kbd>⇧⌘V</kbd> colar e revisar · <kbd>⌘G</kbd> próxima sugestão · <kbd>⇧⌘C</kbd> copiar texto revisado · <kbd>⇧⌘I</kbd> melhorar com IA. A revisão também começa sozinha após uma pausa.</p><p class="small muted">“Acompanhar campo ativo” é opcional e começa desligado. Ele usa um painel separado; não desenha sublinhados dentro de todos os aplicativos.</p></div></div></article>
+<article class="tab-panel" id="word" role="tabpanel" aria-labelledby="tab-word" tabindex="0" hidden><div class="grid2"><div><span class="badge warn">Word desktop · não validado nesta entrega</span><h3 style="margin-top:24px">Revise por trecho</h3><ol class="steps"><li><strong>Selecione um parágrafo</strong><p>Documentos grandes devem ser divididos em trechos de até 20.000 unidades UTF-16.</p></li><li><strong>Envie ao artt</strong><p>Tente o atalho de seleção ou o menu Serviços. Se o Word não expuser a seleção, copie e cole no revisor artt.</p></li><li><strong>Confira e aplique</strong><p>Revise no artt e devolva o texto. A substituição direta depende da Acessibilidade; a alternativa é copiar e colar.</p></li></ol></div><div class="limit"><h3>Limites importantes</h3><p class="muted">Esta entrega não instala um suplemento do Word nem substitui seu Editor nativo. Não há promessa de sublinhados artt dentro do documento.</p><p class="muted">Copiar o resultado leva texto simples. Confira a formatação do destino ao colar.</p><p class="muted">No Word para web, a extensão pode encontrar um editor complexo ou canvas. Nesse caso, use revisão manual.</p></div></div></article>
+<article class="tab-panel" id="chatgpt" role="tabpanel" aria-labelledby="tab-chatgpt" tabindex="0" hidden><div class="grid2"><div><span class="badge">ChatGPT web · aplicação direta</span><h3 style="margin-top:24px">Revise antes de enviar</h3><ol class="steps"><li><strong>No navegador</strong><p>Carregue a extensão no Chrome ou Edge, recarregue a conversa e escreva no compositor do ChatGPT. Aguarde o indicador artt aparecer.</p></li><li><strong>Clique na sugestão</strong><p>O artt substitui o trecho direto no campo do ChatGPT. A alteração entra no histórico de desfazer; se você editar o texto antes do clique, peça uma nova revisão.</p></li><li><strong>No app de desktop</strong><p>Use o atalho de seleção quando a Acessibilidade permitir. Copiar e colar no revisor artt é a alternativa manual.</p></li></ol></div><div class="limit"><h3>Onde cada dado vai</h3><p class="muted">O corretor revisa o trecho solicitado localmente. O texto continua sujeito às regras do ChatGPT quando você o envia no próprio ChatGPT.</p><p class="muted">O artt não envia a mensagem da conversa, não acessa seu histórico e não transforma a assinatura do ChatGPT em um provedor de IA para o corretor.</p><p class="small muted">O botão “Melhorar com IA” usa o provedor local configurado no motor artt.</p></div></div></article></section>
+
+<section id="ativacao"><div class="section-head"><div><p class="eyebrow">03 / Preparar o computador</p><h2>Ativação, passo a passo.</h2><p>A instalação do app e do motor é local. A extensão exige carregamento no navegador que você utiliza.</p></div></div><div class="grid2"><article class="card"><h3>1. Motor e aplicativo</h3><ol><li>Abra <code>Instalar-artt.command</code> na raiz do projeto.</li><li>O instalador verifica os requisitos, instala o motor e compila o aplicativo para o seu Mac.</li><li>Abra <code>~/Applications/artt Corretor.app</code>.</li><li>Cole um texto curto e clique em “Revisar texto”.</li></ol><p class="small muted">Requer macOS 13+, JDK 17+ (javac e jar) e ferramentas de linha de comando da Apple para compilar o app. A versão local usa assinatura ad hoc.</p></article><article class="card"><h3>2. Usar fora do revisor</h3><ol><li>Para seleção em apps, habilite Acessibilidade.</li><li>Para o navegador, carregue a pasta <code>extension</code> e recarregue as abas.</li><li>Teste primeiro com um parágrafo sem informações sensíveis.</li><li>Ative “Acompanhar campo ativo” apenas se desejar sugestões no painel do Mac.</li></ol><p class="small muted">O acompanhamento consulta campos simples e elegíveis. Terminais, editores de código conhecidos e campos protegidos ficam fora do acompanhamento automático.</p></article></div><div class="callout"><strong>IA é uma configuração adicional.</strong><p id="ai-setup">Ollama e <strong>Qwen3 4B</strong> estão instalados localmente, com nuvem desativada. O arquivo do modelo ocupa cerca de <strong>2,50 GB</strong>; uma medição dele carregado informou <strong>3,18 GB</strong>, além dos demais processos do Mac. O Ollama e seu servidor de inferência ficam em <code>~/Library/Application Support/artt/ollama/</code>; Qwen3 4B e Qwen2.5 1.5B ficam em <code>~/Library/Application Support/artt/ollama-models/</code>. A cópia interna desses modelos foi removida em 11/10/2026 após comparação integral; a medição imediata mostrou cerca de 3,48 GB adicionais disponíveis no disco interno. Depois, saúde, revisão e reescrita passaram. Para reproduzir, abra <code>engine/Instalar-IA.command</code> com o volume montado e Ollama instalado. A IA aceita até 4.000 unidades UTF-16 e uma geração por vez. Você confere a prévia antes de aplicar.</p></div></section>
+
+<section id="ia"><div class="section-head"><div><p class="eyebrow">Correção mínima / IA local</p><h2>Mais cuidado com o que você quis dizer.</h2><p>A IA prepara uma alternativa curta. O motor verifica as mudanças antes de liberar a prévia para aplicação.</p></div><span class="badge">Qwen3 4B</span></div><div class="grid2"><article class="card"><span class="step-no">O CASO QUE MOTIVOU A MELHORIA</span><h3>Uma pergunta deve continuar pergunta.</h3><p>Original: “Agora quando eu escrevo aqui será que ele corrige”</p><p><strong>Correção esperada:</strong> “Agora, quando eu escrevo aqui, será que ele corrige?”</p><p class="small muted">Trocar “será que ele corrige” por “ele corrige” muda a intenção. O motor recusa essa alteração.</p></article><article class="card"><span class="step-no">CRITÉRIOS DE ACEITAÇÃO</span><h3>Preservar antes de melhorar.</h3><ul><li>Manter pergunta, negação, nomes e números.</li><li>Evitar sinônimos, resumos e novas ideias.</li><li>Conferir alterações de palavras com as sugestões linguísticas.</li><li>Recusar novos erros detectados na segunda revisão.</li></ul></article></div><div class="flow"><article class="card"><span class="step-no">01 / BASE LINGUÍSTICA</span><h3>Regras locais</h3><p>O LanguageTool identifica erros e alternativas no texto original.</p></article><article class="card"><span class="step-no">02 / PROPOSTA</span><h3>Qwen3 4B</h3><p>O modelo recebe um pedido de edição mínima, com geração limitada e raciocínio longo desativado.</p></article><article class="card"><span class="step-no">03 / VERIFICAÇÃO</span><h3>Proteções + regras</h3><p>O motor confere as mudanças e revisa a alternativa novamente com LanguageTool.</p></article><article class="card"><span class="step-no">04 / ESCOLHA</span><h3>Prévia ou recusa</h3><p>Você compara e aplica. Uma proposta recusada preserva o texto que já estava no campo.</p></article></div><div class="callout"><strong>Conservador por escolha.</strong><p>O sistema pode recusar uma boa correção quando não encontra apoio suficiente nas regras. Essas verificações reduzem o risco de mudar o sentido; não compreendem toda a semântica do português. Sempre confira a prévia.</p></div><p><a href="qwen3-correcao-conservadora.jpg">Ver a prévia com Qwen3 funcionando no ChatGPT real →</a></p><div id="ai-evidence"><p class="small muted">Resultados do corpus de 14 frases da etapa anterior de validação da IA; são medições históricas, distintas do estado de saúde registrado às 19h10.</p><div class="stats" style="margin:24px 0"><div class="stat"><strong>12 de 14</strong><span>Propostas aceitas: 6 correções e 6 textos preservados. Duas propostas foram recusadas.</span></div><div class="stat"><strong>1,45–5,21 s</strong><span>Tempo dos pedidos de IA aceitos. Modelo carregado; mediana de 2,33 s nesta amostra.</span></div><div class="stat"><strong>845 ms</strong><span>Uma revisão normal durante a geração da IA. Medição isolada, sem garantia geral.</span></div></div><div class="table-wrap"><table><thead><tr><th scope="col">Antes</th><th scope="col">Resultado real</th><th scope="col">Tempo</th></tr></thead><tbody><tr><td data-label="Antes">Agora quando eu escrevo aqui será que ele corrige</td><td data-label="Resultado real">Agora, quando eu escrevo aqui, será que ele corrige?</td><td data-label="Tempo">2.87 s</td></tr><tr><td data-label="Antes">agora quando eu escrevo auqi sera que ele corrige</td><td data-label="Resultado real">Agora, quando eu escrevo aqui, será que ele corrige?</td><td data-label="Tempo">5.21 s</td></tr><tr><td data-label="Antes">Eu vai para a escola amanha.</td><td data-label="Resultado real">Eu vou para a escola amanhã.</td><td data-label="Tempo">2.49 s</td></tr><tr><td data-label="Antes">quando eu digito aqui sera que voce corrige</td><td data-label="Resultado real">Quando eu digito aqui, será que você corrige?</td><td data-label="Tempo">2.40 s</td></tr><tr><td data-label="Antes">Nao quero cancelar a reuniao de amanha.</td><td data-label="Resultado real">Não quero cancelar a reunião de amanhã.</td><td data-label="Tempo">2.53 s</td></tr><tr><td data-label="Antes">agora quando eu escrevoauqi sera que ele corrige</td><td data-label="Resultado real">Proposta recusada; original preservado.</td><td data-label="Tempo">1.93 s</td></tr><tr><td data-label="Antes">A ideia é construir um motor mais moderno, mais simples, mais dinâmico, mais inteligente.</td><td data-label="Resultado real">Proposta recusada; original preservado.</td><td data-label="Tempo">1.86 s</td></tr></tbody></table></div><p class="small muted" style="margin-top:16px">O teste não encontrou mudança de sentido nas 12 saídas aceitas. Houve uma recusa em frase já correta: o filtro ainda pode ser rígido demais. Estes são testes dirigidos, não uma avaliação cega ou garantia de acerto universal. <a href="relatorio.md">Ver as 14 frases e os limites</a>.</p></div><p class="small muted">Referências oficiais: <a href="https://ollama.com/library/qwen3:4b">Qwen3 4B no Ollama</a> e <a href="https://docs.ollama.com/capabilities/thinking">controle de raciocínio</a>.</p></section>
+
+<section id="validacao"><div class="section-head"><div><p class="eyebrow">04 / Evidência, não estimativa</p><h2>O que foi verificado.</h2><p>Resultados desta entrega. Esta página é um relatório estático e não consulta serviços, modelos ou aplicativos em tempo real.</p></div><span class="badge">11/10/2026</span></div><div class="table-wrap"><table><thead><tr><th scope="col">Área</th><th scope="col">Evidência</th><th scope="col">Limite</th></tr></thead><tbody id="verification"><tr><td data-label="Área">Motor próprio</td><td data-label="Evidência">Instalação real, health e revisão em português passaram.</td><td data-label="Limite">Provedor linguístico: LanguageTool local.</td></tr><tr><td data-label="Área">Extensão / lógica</td><td data-label="Evidência">17 de 17 testes unitários passaram.</td><td data-label="Limite">Inclui cancelamento e resposta de correção recusada.</td></tr><tr><td data-label="Área">Extensão / Chromium</td><td data-label="Evidência">13 cenários de integração passaram na etapa anterior de aplicação direta.</td><td data-label="Limite">IA simulada para validar prévia, aplicação e preservação do texto.</td></tr><tr><td data-label="Área">ChatGPT / ProseMirror</td><td data-label="Evidência">No ChatGPT real, “auqi” → “aqui” entrou direto no campo e ⌘Z/⌘⇧Z desfizeram/refizeram. Fixture ProseMirror cobriu estado, emoji UTF-16, recusa de texto alterado e IA.</td><td data-label="Limite">Verificação real limitada ao compositor web atual; editores podem mudar.</td></tr><tr><td data-label="Área">IA / modelo real</td><td data-label="Evidência">Qwen3 4B: 12 propostas aceitas em 14 frases; 6 corrigidas, 6 preservadas e 2 recusas.</td><td data-label="Limite">Teste dirigido com modelo carregado: 1,45–5,21 s por proposta aceita. Não garante preservação em outros textos.</td></tr><tr><td data-label="Área">IA / proteções</td><td data-label="Evidência">Suíte Java de recusa de alterações indevidas passou.</td><td data-label="Limite">Casos dirigidos; heurísticas não compreendem toda a semântica.</td></tr><tr><td data-label="Área">Proteções e paridade</td><td data-label="Evidência">Host/Origin estranho recusado; 3 comparações com LanguageTool idênticas, incluindo emoji e pt-PT.</td><td data-label="Limite">Queda real do processo e corpo HTTP travado não foram simulados nesta revisão.</td></tr><tr><td data-label="Área">App do Mac</td><td data-label="Evidência">Compilado arm64, instalado e aberto; assinatura ad hoc verificada.</td><td data-label="Limite">Build local, sem notarização Apple.</td></tr><tr><td data-label="Área">Word / ChatGPT desktop</td><td data-label="Evidência">Não testados especificamente nesta entrega.</td><td data-label="Limite">Suporte depende do editor e da Acessibilidade.</td></tr><tr><td data-label="Área">Cache / uma amostra</td><td data-label="Evidência">1.279,5 ms sem cache · 1,1 ms na repetição.</td><td data-label="Limite">Uma medição pareada; não representa todos os textos ou IA.</td></tr></tbody></table></div><p class="small muted" style="margin-top:16px">Consulte as condições, resultados e limitações no <a href="relatorio.md">relatório técnico completo</a>.</p></section>
+
+<section id="duvidas"><p class="eyebrow">05 / Entender os limites</p><h2>Perguntas que importam.</h2><details><summary>Ele funciona em todos os aplicativos?</summary><p>O revisor manual pode receber texto de qualquer aplicativo que permita copiar e colar. Captura, substituição e acompanhamento automáticos dependem dos recursos expostos por cada aplicativo. Não há cobertura universal de edição inline.</p></details><details><summary>O artt altera meu texto sozinho?</summary><p>As sugestões são aplicadas após sua escolha. Antes de substituir um trecho, a interface verifica se o texto continua compatível com a análise. Se o destino mudou ou não aceita a alteração, use copiar e colar.</p></details><details><summary>O que fica salvo?</summary><p>Preferências e palavras do dicionário pessoal são guardadas localmente. O app e a extensão não salvam os textos revisados. O cache do motor é temporário e fica em memória. O dicionário do app e o da extensão são separados.</p></details><details><summary>Preciso deixar o app aberto para usar a extensão?</summary><p>A extensão precisa do motor local ativo. O motor tem seu próprio serviço de inicialização e não depende da janela do app. Para usar o atalho e o acompanhamento do Mac, mantenha o app artt aberto.</p></details><details><summary>Como iniciar, parar ou remover o motor?</summary><p>Use os comandos da pasta <code>engine</code>: <code>Iniciar-Motor.command</code>, <code>Parar-Motor.command</code> e <code>Desinstalar-Motor.command</code>. Parar encerra o serviço agora; ele volta no próximo login. A remoção do app é separada.</p></details><details><summary>IA significa resposta mais rápida?</summary><p>Não necessariamente. Modelos locais consomem memória e tempo de geração. O cache pode acelerar pedidos idênticos; a IA propõe correções mínimas depois de um pedido explícito. A velocidade depende do modelo, tamanho do texto e hardware.</p></details></section>
+<footer><span>artt · Guia local de uso e arquitetura<br>Preparado em 11 de outubro de 2026.</span><div class="linklist"><a href="relatorio.md">Relatório completo</a><a href="../README.md">README</a><a href="../engine/README.md">Motor</a></div></footer>
+</main></div>
+<script>
+const theme=document.querySelector('#theme'),root=document.documentElement,dm=matchMedia('(prefers-color-scheme: dark)');
+const isDark=()=>root.classList.contains('dark')||(dm.matches&&!root.classList.contains('light'));
+function paint(){const d=isDark();theme.setAttribute('aria-pressed',String(d));theme.textContent=d?'Tema claro':'Tema escuro';}
+theme.addEventListener('click',()=>{const d=!isDark();root.classList.toggle('dark',d);root.classList.toggle('light',!d);paint();});
+dm.addEventListener('change',paint);paint();
+const tabs=[...document.querySelectorAll('[role=tab]')];
+function activate(tab,focus=false){for(const item of tabs){const selected=item===tab;item.setAttribute('aria-selected',String(selected));item.tabIndex=selected?0:-1;document.getElementById(item.getAttribute('aria-controls')).hidden=!selected;}if(focus)tab.focus();}
+for(const tab of tabs){tab.addEventListener('click',()=>activate(tab));tab.addEventListener('keydown',event=>{let target;if(event.key==='ArrowRight')target=tabs[(tabs.indexOf(tab)+1)%tabs.length];if(event.key==='ArrowLeft')target=tabs[(tabs.indexOf(tab)+tabs.length-1)%tabs.length];if(event.key==='Home')target=tabs[0];if(event.key==='End')target=tabs[tabs.length-1];if(target){event.preventDefault();activate(target,true);}});}
+
+/* Efeitos: revelar ao rolar, destaque do menu, contador e demonstração da correção */
+(function(){
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const items=[...document.querySelectorAll('section,.stat,.hero>div,.card,.callout')];
+  if('IntersectionObserver' in window&&!reduce){
+    root.classList.add('js');
+    items.forEach(el=>el.classList.add('reveal'));
+    const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.08});
+    items.forEach(el=>io.observe(el));
+    setTimeout(()=>items.forEach(el=>el.classList.add('in')),4000);
+  }
+  const links=[...document.querySelectorAll('.sidebar nav a')];
+  const secs=links.map(a=>document.querySelector(a.getAttribute('href'))).filter(Boolean);
+  function spy(){let cur=secs[0];for(const s of secs){if(s.getBoundingClientRect().top<innerHeight*.35)cur=s}links.forEach(a=>a.classList.toggle('on',cur&&a.getAttribute('href')==='#'+cur.id))}
+  addEventListener('scroll',spy,{passive:true});spy();
+  const big=[...document.querySelectorAll('.stat strong')].find(s=>/^[\d.]+$/.test(s.textContent.trim()));
+  if(big&&!reduce){const end=parseInt(big.textContent.replace(/\./g,''),10),t0=performance.now();
+    const tick=n=>{const k=Math.min(1,(n-t0)/1100),v=Math.round(end*(1-Math.pow(1-k,3)));big.textContent=v.toLocaleString('pt-BR');if(k<1)requestAnimationFrame(tick)};requestAnimationFrame(tick)}
+  const s=document.querySelector('.hero-visual .sample'),sug=document.querySelector('.hero-visual .suggestion strong');
+  if(s&&!reduce){const orig=s.innerHTML;let fixed=false;
+    setInterval(()=>{fixed=!fixed;
+      s.innerHTML=fixed?orig.replace(/<span class="under">vai<\/span>/,'<b>vamos</b>'):orig;
+      if(sug)sug.style.opacity=fixed?.45:1},2600)}
+})();
+
+/* Animação passo a passo da correção */
+(function(){
+  const root=document.getElementById('sx'); if(!root) return;
+  const $=id=>document.getElementById(id);
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const WORDS=['Eu',' ','vai',' ','escrever',' ','auqi',' ','um',' ','tesxto','.'];
+  const ISSUES=[
+    {tok:2,kind:'g',cat:'GRAMÁTICA',word:'vai',msg:'Possível erro de concordância verbal.',alts:['vou'],pick:'vou'},
+    {tok:6,kind:'s',cat:'ORTOGRAFIA',word:'auqi',msg:'Encontrado possível erro de ortografia.',alts:['aqui','ali'],pick:'aqui'},
+    {tok:10,kind:'s',cat:'ORTOGRAFIA',word:'tesxto',msg:'Encontrado possível erro de ortografia.',alts:['texto'],pick:'texto'}
+  ];
+  const STEPS=[
+    ['Você escreve','O texto nasce no seu computador, em um campo do navegador ou no app do Mac. Nada sai daqui.'],
+    ['Pausa na digitação','O artt espera você parar de digitar (cerca de 0,9 s no app e 0,7 s no navegador) para não revisar a cada tecla.'],
+    ['Vai para o motor local','O texto segue pelo endereço local do seu Mac. O motor confere o tamanho (até 20.000 caracteres) e consulta o cache em memória, que vale 60 s.'],
+    ['LanguageTool analisa','As regras do LanguageTool 6.6 percorrem o texto: ortografia, concordância, pontuação e estilo. Tudo roda no seu computador.'],
+    ['As sugestões voltam','Cada problema retorna com o trecho, a explicação e as alternativas. Palavras do seu dicionário pessoal são filtradas.'],
+    ['Você decide','Nada muda sozinho. Antes de aplicar, o artt confere se o texto ainda é o mesmo da revisão. ⌘Z desfaz.'],
+    ['Pronto','Texto revisado. No Mac, “Copiar” ou “Substituir no original” leva o resultado de volta ao app.']
+  ];
+  const NODE=[0,0,1,2,0,3,3];
+  const nodes=[...root.querySelectorAll('.sx-pipe li')], packet=$('sx-packet');
+  let S,step=-1,playing=false,token=0,speed=1,gate=null,seen=new Set();
+  const CANCEL={};
+
+  /* chips de etapa */
+  STEPS.forEach((s,i)=>{const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.textContent=(i+1)+'. '+s[0];b.onclick=()=>jump(i);li.append(b);$('sx-chips').append(li)});
+  const chipBtns=[...$('sx-chips').querySelectorAll('button')];
+
+  /* tempo pausável e cancelável */
+  async function sleep(ms,tk){
+    let left=ms/speed;
+    while(left>0){
+      if(tk!==token) throw CANCEL;
+      if(!playing){await new Promise(r=>gate=r);continue}
+      const d=Math.min(40,left);await new Promise(r=>setTimeout(r,d));left-=d;
+    }
+    if(tk!==token) throw CANCEL;
+  }
+  function wake(){if(gate){const g=gate;gate=null;g()}}
+
+  /* estado visual */
+  function fresh(){return{chars:0,fixed:[false,false,false],under:[false,false,false],hot:-1,typing:false}}
+  function paint(){
+    const full=WORDS.join(''),text=$('sx-text');text.replaceChildren();
+    let used=0;
+    WORDS.forEach((w,i)=>{
+      if(used>=S.chars) return;
+      const part=w.slice(0,S.chars-used);used+=w.length;
+      const k=ISSUES.findIndex(x=>x.tok===i),span=document.createElement('span');
+      span.className='w';
+      if(k>=0&&S.fixed[k]){span.textContent=ISSUES[k].pick;span.classList.add('fixed');if(S.flip===k){S.flip=-1}else span.style.animation='none'}
+      else{span.textContent=part;if(k>=0&&S.under[k])span.classList.add(ISSUES[k].kind==='s'?'u-s':'u-g')}
+      if(S.hot===i)span.classList.add('hot');
+      text.append(span);
+    });
+    text.classList.toggle('typing',S.typing);
+  }
+  function status(msg,busy){$('sx-status').textContent=msg;$('sx-dot').className=busy?'busy':''}
+  function bar(p){const b=$('sx-bar');b.parentNode.classList.toggle('show',p>0&&p<100);b.style.width=p+'%'}
+  function movePacket(from,to,show=true){
+    const c=n=>nodes[n].offsetLeft+nodes[n].offsetWidth/2;
+    packet.classList.toggle('show',show);packet.style.left=c(from)+'px';
+    return new Promise(res=>{requestAnimationFrame(()=>requestAnimationFrame(()=>{packet.style.left=c(to)+'px';res()}))});
+  }
+  function setNodes(n){
+    const visited=new Set(NODE.slice(0,n+1));
+    nodes.forEach((li,i)=>{li.classList.toggle('on',i===NODE[n]);li.classList.toggle('done',visited.has(i)&&i!==NODE[n])});
+  }
+  function cards(show,done){
+    const box=$('sx-cards');box.replaceChildren();
+    $('sx-empty').hidden=show;$('sx-count').hidden=!show;$('sx-count').textContent=ISSUES.length;
+    if(!show)return;
+    ISSUES.forEach((x,k)=>{
+      const c=document.createElement('div');c.className='sx-card'+(done[k]?' done':'');c.dataset.k=k;c.style.animation='none';
+      c.innerHTML='<small>'+x.cat+'</small><strong>“'+x.word+'”</strong><p>'+x.msg+'</p><div class="alts">'+x.alts.map(a=>'<span>'+a+'</span>').join('')+'</div>';
+      box.append(c);
+    });
+  }
+  function chrome(n){
+    setNodes(n);
+    chipBtns.forEach((b,i)=>{b.toggleAttribute('aria-current',false);if(i===n)b.setAttribute('aria-current','step');b.classList.toggle('seen',seen.has(i)&&i!==n)});
+    $('sx-stepname').textContent='Etapa '+(n+1)+' de '+STEPS.length+' · '+STEPS[n][0];
+    $('sx-cap').textContent=STEPS[n][1];
+  }
+
+  /* estado estático ao final de cada etapa */
+  function render(n){
+    S=fresh();S.flip=-1;
+    const typed=n>=0,showU=n>=3,fixedAll=n>=5;
+    S.chars=typed?WORDS.join('').length:0;S.typing=n===0;
+    S.under=ISSUES.map(()=>showU&&!fixedAll);S.fixed=ISSUES.map(()=>fixedAll);
+    paint();bar(n===1?100:0);packet.classList.remove('show');
+    $('sx-rules').classList.toggle('show',n>=2);
+    const spans=[...$('sx-rules').querySelectorAll('span')];spans.forEach(s=>s.classList.toggle('ok',n>=3));
+    $('sx-note').textContent=n===2?'Cache: sem entrada para este texto':(n>=3?'Cache: resultado guardado por 60 s':'');
+    cards(n>=4,ISSUES.map(()=>n>=5));
+    $('sx-cursor').classList.remove('show');
+    const msgs=['Digitando…','Pausa detectada. Iniciando a revisão…','Enviado ao motor local (127.0.0.1)','Analisando com o motor local…','3 sugestões encontradas','3 correções aplicadas por você','Pronto. Nenhuma alteração foi automática.'];
+    status(msgs[Math.max(0,n)],[1,2,3].includes(n));
+    if(n<0){S.chars=0;paint();$('sx-text').classList.add('typing')}
+    chrome(Math.max(0,n));
+  }
+
+  /* animações de cada etapa (partem de render(n-1) e terminam em render(n)) */
+  const anim=[
+    async tk=>{S.typing=true;status('Digitando…',true);const total=WORDS.join('').length;
+      for(let i=1;i<=total;i++){S.chars=i;paint();await sleep(i%7===0?90:45,tk)}
+      S.typing=false;paint();status('Digitando…',false)},
+    async tk=>{status('Aguardando pausa na digitação…',true);for(let p=0;p<=100;p+=4){bar(p);await sleep(34,tk)}bar(100);status('Pausa detectada. Iniciando a revisão…',false);await sleep(300,tk)},
+    async tk=>{status('Enviando ao motor local…',true);$('sx-rules').classList.add('show');
+      await movePacket(0,1);await sleep(750,tk);setNodes(2);$('sx-note').textContent='Cache: sem entrada para este texto';status('Enviado ao motor local (127.0.0.1)',false);await sleep(700,tk);packet.classList.remove('show')},
+    async tk=>{status('Analisando com o motor local…',true);await movePacket(1,2);await sleep(750,tk);setNodes(3);
+      const rs=[...$('sx-rules').querySelectorAll('span')];
+      for(let i=0;i<WORDS.length;i++){
+        if(WORDS[i].trim()===''||WORDS[i]==='.')continue;
+        S.hot=i;const k=ISSUES.findIndex(x=>x.tok===i);if(k>=0)S.under[k]=true;paint();
+        const r=rs[Math.min(rs.length-1,Math.floor(i/3))];if(r)r.classList.add('ok');
+        await sleep(240,tk)}
+      S.hot=-1;paint();rs.forEach(s=>s.classList.add('ok'));$('sx-note').textContent='Cache: resultado guardado por 60 s';await sleep(500,tk);packet.classList.remove('show')},
+    async tk=>{status('Recebendo resultado…',true);await movePacket(2,0);await sleep(750,tk);setNodes(4);
+      $('sx-empty').hidden=true;$('sx-count').hidden=false;$('sx-count').textContent=ISSUES.length;const box=$('sx-cards');box.replaceChildren();
+      for(let k=0;k<ISSUES.length;k++){const x=ISSUES[k],c=document.createElement('div');c.className='sx-card';c.dataset.k=k;
+        c.innerHTML='<small>'+x.cat+'</small><strong>“'+x.word+'”</strong><p>'+x.msg+'</p><div class="alts">'+x.alts.map(a=>'<span>'+a+'</span>').join('')+'</div>';box.append(c);await sleep(380,tk)}
+      status('3 sugestões encontradas',false);await sleep(500,tk);packet.classList.remove('show')},
+    async tk=>{setNodes(5);const cur=$('sx-cursor'),rc=()=>root.getBoundingClientRect();
+      cur.style.transitionDuration=(0.6/speed)+'s';
+      for(let k=0;k<ISSUES.length;k++){
+        const card=$('sx-cards').children[k],alt=[...card.querySelectorAll('.alts span')].find(s=>s.textContent===ISSUES[k].pick),a=alt.getBoundingClientRect(),r=rc();
+        cur.classList.add('show');cur.style.transform='translate('+(a.left-r.left+a.width/2-4)+'px,'+(a.top-r.top+a.height/2-4)+'px)';
+        await sleep(800,tk);alt.classList.add('press');await sleep(220,tk);
+        S.fixed[k]=true;S.under[k]=false;S.flip=k;paint();card.classList.add('done');alt.classList.remove('press');
+        status('Texto conferido antes de aplicar ✓',false);await sleep(700,tk);
+      }
+      cur.classList.remove('show');status('3 correções aplicadas por você',false);await sleep(500,tk)},
+    async tk=>{status('Pronto. Nenhuma alteração foi automática.',false);const t=$('sx-text');t.animate([{transform:'scale(1)'},{transform:'scale(1.02)'},{transform:'scale(1)'}],{duration:500/speed});await sleep(1200,tk)}
+  ];
+
+  /* controle */
+  function setPlayBtn(){const b=$('sx-play');b.textContent=playing?'Pausar':(step>=STEPS.length-1&&done?'Repetir':'Reproduzir');b.classList.toggle('on',playing);b.setAttribute('aria-label',b.textContent)}
+  let done=false;
+  async function runFrom(i){
+    const tk=++token;wake();done=false;
+    try{
+      for(let n=i;n<STEPS.length;n++){
+        step=n;seen.add(n-1);render(n-1);chrome(n);
+        if(reduce){render(n);await sleep(2200,tk)}else{await anim[n](tk);render(n)}
+        await sleep(450,tk);
+      }
+      seen.add(STEPS.length-1);done=true;playing=false;setPlayBtn();chrome(STEPS.length-1);
+    }catch(e){if(e!==CANCEL)throw e}
+  }
+  function show(n){token++;wake();step=n;done=false;for(let i=0;i<n;i++)seen.add(i);render(n);chrome(n);setPlayBtn()}
+  function jump(i){if(playing){playing=true;runFrom(i)}else show(i)}
+  $('sx-play').onclick=()=>{
+    if(playing){playing=false;setPlayBtn();return}
+    playing=true;setPlayBtn();
+    if(done||step<0||step>=STEPS.length-1&&done){seen.clear();runFrom(0)}
+    else{const tk=token;if(gate){wake()}else runFrom(Math.max(0,step))}
+  };
+  $('sx-next').onclick=()=>{playing=false;show(Math.min(STEPS.length-1,step+1));setPlayBtn()};
+  $('sx-prev').onclick=()=>{playing=false;show(Math.max(0,step-1));setPlayBtn()};
+  $('sx-restart').onclick=()=>{seen.clear();playing=true;setPlayBtn();runFrom(0)};
+  $('sx-speed').onchange=e=>{speed=parseFloat(e.target.value)};
+  addEventListener('resize',()=>{if(!playing)render(Math.max(0,step))});
+
+  /* estado inicial + início automático ao entrar na tela */
+  playing=false;step=0;render(-1);setPlayBtn();
+  if('IntersectionObserver' in window&&!reduce){
+    const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){io.disconnect();playing=true;setPlayBtn();runFrom(0)}},{threshold:.45});
+    io.observe(root);
+  }
+})();
+</script>
+</body></html>

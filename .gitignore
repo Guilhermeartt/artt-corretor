@@ -1,0 +1,22 @@
+# macOS
+.DS_Store
+
+# Capturas originais e outros arquivos que não devem ser publicados
+docs/privado/
+
+# Configuração local e segredos
+.claude/
+.env
+*.local
+engine/ai.properties
+
+# Dependências e artefatos de build
+node_modules/
+build/
+dist/
+*.app
+*.class
+*.jar
+*.o
+*.log
+*.zip

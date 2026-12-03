@@ -1,0 +1,4 @@
+# IA local opcional. Execute Instalar-IA.command para instalar qwen3:4b.
+# O app e a extensão enviam texto somente quando você clica em Reescrever.
+enabled=false
+model=qwen3:4b

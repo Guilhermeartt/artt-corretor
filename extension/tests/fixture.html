@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><title>Teste artt</title>
+<style>body{max-width:800px;margin:40px auto;font:18px/1.6 Arial;background:#eaf1f4}textarea,input,[contenteditable]{display:block;box-sizing:border-box;width:100%;font:18px/1.6 Arial;margin:18px 0;padding:14px;border:1px solid #a6bbc8;background:white}textarea{height:150px}label{display:block}</style>
+<h1>Campos de teste • artt</h1>
+<label>Texto simples<textarea id="plain">Este texte tem um erro.</textarea></label>
+<label>Input<input id="simple" value="Este texte tem um erro."></label>
+<p>Editor com formatação preservada:</p><div id="rich" contenteditable="true"><p>Este <strong>texte</strong> tem um erro.</p><p>Outro parágrafo.</p></div>
+<p>Editor com modelo próprio: sugestões para copiar.</p><div id="unsupported" class="ProseMirror" contenteditable="true">Este texte tem um erro.</div>
+<label>Senha excluída<input id="secret" type="password" value="texte"></label>
+<label>E-mail excluído<input id="address" type="email" value="texte@example.com"></label>
+<label>Campo de cartão excluído<input id="card" autocomplete="cc-number" value="texte"></label>
+<label>Opt-out explícito<textarea id="disabled-check" spellcheck="false">Este texte tem um erro.</textarea></label>
+</html>

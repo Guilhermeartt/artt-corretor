@@ -1,0 +1,37 @@
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Testes da extensão
+        run: node --test extension/tests/extension.test.js
+      - name: Sintaxe dos scripts
+        run: |
+          for script in Instalar-artt.command macos/Instalar-App.command engine/*.sh engine/*.command; do
+            bash -n "$script"
+          done
+          node --check extension/content.js
+          node --check extension/background.js
+          node --check extension/popup.js
+      - name: Teste incremental (Swift)
+        run: |
+          xcrun swiftc -swift-version 5 -parse-as-library macos/Sources/LanguageEngine.swift tests/IncrementalCheckTest.swift -o "$RUNNER_TEMP/incremental"
+          "$RUNNER_TEMP/incremental"
+      - name: Compilar o aplicativo
+        run: |
+          xcrun swiftc -swift-version 5 -O -framework Cocoa -framework Carbon -framework ApplicationServices \
+            macos/Sources/LanguageEngine.swift macos/Sources/SystemHealth.swift macos/Sources/Accessibility.swift \
+            macos/Sources/AppDelegate.swift macos/Sources/main.swift -o "$RUNNER_TEMP/artt-corretor"

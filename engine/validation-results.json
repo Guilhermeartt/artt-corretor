@@ -1,0 +1,117 @@
+{
+  "cases": [
+    {
+      "original": "Agora quando eu escrevo aqui será que ele corrige",
+      "status": 200,
+      "result": {
+        "text": "Agora, quando eu escrevo aqui, será que ele corrige?"
+      },
+      "ms": 2871
+    },
+    {
+      "original": "agora quando eu escrevo auqi sera que ele corrige",
+      "status": 200,
+      "result": {
+        "text": "Agora, quando eu escrevo aqui, será que ele corrige?"
+      },
+      "ms": 5214
+    },
+    {
+      "original": "agora quando eu escrevoauqi sera que ele corrige",
+      "status": 422,
+      "result": {
+        "error": "UNSAFE_REWRITE"
+      },
+      "ms": 1932
+    },
+    {
+      "original": "Eu vai para a escola amanha.",
+      "status": 200,
+      "result": {
+        "text": "Eu vou para a escola amanhã."
+      },
+      "ms": 2491
+    },
+    {
+      "original": "Quero que ele aplique a correção diretamente no campo do ChatGPT quando eu clicar na sugestão, como o LanguageTool, sem precisar copiar e colar.",
+      "status": 200,
+      "result": {
+        "text": "Quero que ele aplique a correção diretamente no campo do ChatGPT quando eu clicar na sugestão, como o LanguageTool, sem precisar copiar e colar."
+      },
+      "ms": 2264
+    },
+    {
+      "original": "Ele alterou o sentido do texto e ainda escreveu errado.",
+      "status": 200,
+      "result": {
+        "text": "Ele alterou o sentido do texto e ainda escreveu errado."
+      },
+      "ms": 1692
+    },
+    {
+      "original": "Eu não quero que ele mude o sentido do texto.",
+      "status": 200,
+      "result": {
+        "text": "Eu não quero que ele mude o sentido do texto."
+      },
+      "ms": 1587
+    },
+    {
+      "original": "Instale o Qwen3 4B no Mac de 16 GB.",
+      "status": 200,
+      "result": {
+        "text": "Instale o Qwen3 4B no Mac de 16 GB."
+      },
+      "ms": 1570
+    },
+    {
+      "original": "A ideia é construir um motor mais moderno, mais simples, mais dinâmico, mais inteligente.",
+      "status": 422,
+      "result": {
+        "error": "UNSAFE_REWRITE"
+      },
+      "ms": 1861
+    },
+    {
+      "original": "Agora será que funciona? Depois testamos.",
+      "status": 200,
+      "result": {
+        "text": "Agora, será que funciona? Depois testamos."
+      },
+      "ms": 2439
+    },
+    {
+      "original": "Gosto de café ☕ e de música 🎵.",
+      "status": 200,
+      "result": {
+        "text": "Gosto de café ☕ e de música 🎵."
+      },
+      "ms": 1447
+    },
+    {
+      "original": "quando eu digito aqui sera que voce corrige",
+      "status": 200,
+      "result": {
+        "text": "Quando eu digito aqui, será que você corrige?"
+      },
+      "ms": 2397
+    },
+    {
+      "original": "Se eu escrever aqui, você corrige os erros?",
+      "status": 200,
+      "result": {
+        "text": "Se eu escrever aqui, você corrige os erros?"
+      },
+      "ms": 1578
+    },
+    {
+      "original": "Nao quero cancelar a reuniao de amanha.",
+      "status": 200,
+      "result": {
+        "text": "Não quero cancelar a reunião de amanhã."
+      },
+      "ms": 2531
+    }
+  ],
+  "failures": []
+}

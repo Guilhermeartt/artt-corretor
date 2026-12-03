@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>artt • posições de revisão</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 2300px; font: 16px/1.4 Arial, sans-serif; background: #f0f2f5; }
+  button, textarea { font: inherit; }
+  textarea { display: block; width: 100%; min-height: 100px; padding: 10px; resize: none; background: white; border: 2px solid #657684; }
+  .fixture { margin: 30px; padding: 12px; width: min(660px, calc(100vw - 60px)); background: #fff; border: 1px solid #aab4bb; }
+  .adjacent-toggle { display: block; margin-top: 4px; height: 34px; background: #dbe3e8; }
+  #nested-outer { width: 620px; max-width: 100%; height: 300px; padding: 12px; overflow: auto; border: 3px solid #4f6675; transform: translateZ(0); }
+  #nested-inner { width: 520px; max-width: 100%; height: 205px; padding: 10px; overflow: auto; border: 3px solid #8a9ba6; }
+  .outer-spacer { height: 125px; }
+  .inner-spacer { height: 230px; }
+  .tail-spacer { height: 220px; }
+  #resize-wrap { height: 310px; overflow: visible; }
+  #resize-area { height: 100px; }
+  #crm-modal { display: none; position: fixed; inset: 55px auto 45px 12%; width: min(720px, 76vw); z-index: 80; padding: 18px; background: #fff; box-shadow: 0 18px 60px #0008; transform: translateZ(0) scale(1.12); transform-origin: center top; }
+  #crm-modal[data-open="true"] { display: block; }
+  #crm-scroll { height: min(470px, 65vh); overflow: auto; padding: 12px; border: 2px solid #a0afb7; }
+  #crm-area { height: 125px; }
+  dialog { width: min(700px, 90vw); max-height: 85vh; padding: 24px; border: 2px solid #425968; }
+  dialog::backdrop { background: #2238; }
+  #dialog-area { height: 125px; }
+  #fullscreen-shell { width: 600px; max-width: 100%; padding: 14px; background: #fff; }
+  #fullscreen-shell:fullscreen { width: 100vw; height: 100vh; max-width: none; padding: 24px; background: #eef4f7; }
+  #fullscreen-area { height: 150px; }
+  #frame-test { width: 640px; max-width: 100%; height: 270px; border: 2px solid #566c78; }
+</style>
+<main>
+  <section class="fixture" id="nested-section">
+    <h1>Rolagens aninhadas</h1>
+    <div id="nested-outer">
+      <div class="outer-spacer"></div>
+      <div id="nested-inner">
+        <div class="inner-spacer"></div>
+        <textarea id="nested-area" aria-label="Texto em rolagem aninhada"></textarea>
+        <button id="nested-toggle" class="adjacent-toggle" type="button">Alternar opção</button>
+        <div class="tail-spacer"></div>
+      </div>
+      <div class="tail-spacer"></div>
+    </div>
+  </section>
+
+  <section class="fixture" id="resize-section">
+    <h2>Mudança de tamanho sem rolagem</h2>
+    <div id="resize-wrap"><textarea id="resize-area" aria-label="Texto redimensionável"></textarea></div>
+  </section>
+
+  <section class="fixture"><button id="crm-open" type="button">Abrir modal CRM de teste</button></section>
+  <div id="crm-modal" role="dialog" aria-label="Modal CRM de teste" data-open="false">
+    <h2>Formulário CRM local</h2>
+    <div id="crm-scroll">
+      <div class="inner-spacer"></div>
+      <textarea id="crm-area" aria-label="Texto no modal CRM"></textarea>
+      <button id="crm-toggle" class="adjacent-toggle" type="button">Alternar acesso</button>
+      <div class="tail-spacer"></div>
+    </div>
+  </div>
+
+  <section class="fixture"><button id="dialog-open" type="button">Abrir diálogo nativo</button></section>
+  <dialog id="native-dialog">
+    <h2>Diálogo em top layer</h2>
+    <textarea id="dialog-area" aria-label="Texto no diálogo"></textarea>
+    <button id="dialog-toggle" class="adjacent-toggle" type="button">Alternar opção do diálogo</button>
+    <button id="dialog-close" type="button">Fechar diálogo</button>
+  </dialog>
+
+  <section class="fixture">
+    <button id="fullscreen-open" type="button">Abrir tela cheia DOM</button>
+    <div id="fullscreen-shell">
+      <textarea id="fullscreen-area" aria-label="Texto em tela cheia"></textarea>
+      <button id="fullscreen-toggle" class="adjacent-toggle" type="button">Alternar opção da tela cheia</button>
+      <button id="fullscreen-close" type="button">Sair da tela cheia</button>
+    </div>
+  </section>
+
+  <section class="fixture"><h2>Iframe do mesmo site</h2><iframe id="frame-test" src="frame-fixture.html"></iframe></section>
+</main>
+<script>
+  document.querySelector('#crm-open').addEventListener('click', () => {
+    document.querySelector('#crm-modal').dataset.open = 'true';
+    document.querySelector('#crm-area').focus();
+  });
+  document.querySelector('#dialog-open').addEventListener('click', () => document.querySelector('#native-dialog').showModal());
+  document.querySelector('#dialog-close').addEventListener('click', () => document.querySelector('#native-dialog').close());
+  document.querySelector('#fullscreen-open').addEventListener('click', () => document.querySelector('#fullscreen-shell').requestFullscreen());
+  document.querySelector('#fullscreen-close').addEventListener('click', () => document.exitFullscreen());
+</script>
+</html>

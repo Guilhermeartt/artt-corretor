@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>artt • Corretor de Português</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header><div><span class="brand">artt</span><span class="tag">CORRETOR DE PORTUGUÊS</span></div><span class="local-label">LOCAL</span></header>
+  <div id="connection" class="connection" role="status"><span class="dot"></span><span id="connection-text">Verificando motor local…</span><button id="retry" type="button">Testar</button></div>
+  <main>
+    <div class="section-head"><h1>Escreva com confiança.</h1><label class="language-label" for="language">Idioma<select id="language"><option value="pt-BR">Português · Brasil</option><option value="pt-PT">Português · Portugal</option></select></label></div>
+    <p class="intro">Cole ou escreva. A revisão começa sozinha e você escolhe cada alteração.</p>
+    <label class="field-label" for="review-text">Texto para revisar</label>
+    <textarea id="review-text" rows="7" maxlength="20000" spellcheck="false" placeholder="Cole ou digite seu texto aqui…"></textarea>
+    <div class="editor-footer"><span id="char-count">0 / 20.000</span><div class="footer-actions"><button id="copy-button" class="secondary" type="button" title="Copiar o texto do revisor">Copiar</button><button id="check-button" class="primary" type="button" title="Ctrl/⌘ + Enter">Revisar <span aria-hidden="true">↗</span></button></div></div>
+    <div class="ai-actions"><button id="rewrite-button" class="secondary" type="button">Melhorar com IA</button><span>Opcional · modelo local · até 4.000 caracteres</span></div>
+    <p id="review-status" role="status" aria-live="polite"></p>
+    <section id="rewrite-preview" class="rewrite-preview" hidden aria-label="Prévia da melhoria com IA"><strong>Compare antes de aplicar</strong><label>Original<textarea id="rewrite-original" rows="4" readonly></textarea></label><label>Sugestão da IA<textarea id="rewrite-suggestion" rows="4" readonly></textarea></label><div class="ai-actions"><button id="rewrite-apply" class="primary" type="button">Aplicar no revisor</button><button id="rewrite-cancel" class="secondary" type="button">Descartar</button></div></section>
+    <div id="results"></div>
+    <details class="settings"><summary>Preferências do navegador</summary>
+      <label class="switch-row" for="enabled"><span>Revisão automática nos campos de texto<small>Apenas campos em que você escreve.</small></span><input id="enabled" type="checkbox" role="switch"></label>
+      <label class="theme-row" for="theme"><span>Tema</span><select id="theme"><option value="auto">Automático</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label>
+      <div class="site-row"><span id="site-name">Este site</span><button id="pause-site" class="secondary" type="button" disabled>Pausar neste site</button></div>
+      <label class="field-label" for="dictionary">Meu dicionário <span>(uma palavra por linha)</span></label>
+      <textarea id="dictionary" rows="3" spellcheck="false" placeholder="artt&#10;Guilherme"></textarea>
+      <div class="dictionary-footer"><span id="dictionary-status" role="status"></span><button id="save-dictionary" class="secondary" type="button">Salvar dicionário</button></div>
+    </details>
+  </main>
+  <footer>Português com privacidade.<br><span>Textos processados em 127.0.0.1:8081 pelo motor local. A IA opcional usa Ollama local.</span></footer>
+  <script src="text-utils.js"></script><script src="popup.js"></script>
+</body>
+</html>
