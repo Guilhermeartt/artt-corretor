@@ -120,7 +120,7 @@ No Word para web, o comportamento depende do editor da página; texto rico ou ca
 
 No Chrome ou Edge, recarregue a extensão e a aba do ChatGPT, escreva no compositor e clique na sugestão mostrada pelo artt. No ChatGPT web real, clicar na sugestão “aqui” corrigiu “auqi” diretamente no campo; ⌘Z desfez e ⌘⇧Z refez. Nenhuma mensagem foi enviada. Em Chromium isolado com ProseMirror real, também passaram substituição, atualização do estado, emoji, desfazer, recusa de resultado antigo e aplicação explícita da IA local. Outros editores complexos ainda exigem cópia. No aplicativo desktop, tente captura por Acessibilidade; copiar e colar no revisor permanece a alternativa manual.
 
-[Ver captura da interface contextual no ChatGPT](chatgpt-correcao-direta.jpg). A captura mostra o cartão de sugestão e o indicador artt; a aplicação e o desfazer foram verificados separadamente na mesma sessão.
+[Ver o cartão de sugestão e o indicador artt](captura-sugestao.png). A captura foi refeita em 05/12/2026 com a identidade visual atual, em uma página de exemplo; a aplicação e o desfazer no ChatGPT foram verificados na sessão de outubro, descrita acima.
 
 O artt não envia mensagens na conversa nem acessa seu histórico. O trecho escolhido é revisado localmente pelo corretor. Ao enviar o texto pelo próprio ChatGPT, aplicam-se o fluxo e as políticas desse serviço. A assinatura do ChatGPT não configura automaticamente um modelo no motor artt.
 
@@ -150,7 +150,7 @@ A migração comparou o conteúdo da pasta de modelos de 3,2 GB com `rsync -acni
 
 Há uma geração por vez; um pedido novo cancela o anterior, que recebe `409 SUPERSEDED` (até 04/12/2026, o segundo pedido recebia `429`). O modelo é mantido carregado por cinco minutos para reduzir o custo de recarregamento. O limite de entrada permanece em 4.000 unidades UTF-16. A geração tem prazo de 45 segundos com o modelo local e 25 com a IA por API (eram 17), além das verificações locais; a extensão espera até 28 segundos e o aplicativo, até 70. Texto longo ou modelo frio pode exceder o prazo e não produzir sugestão. Ortografia normal continua disponível se a IA falhar.
 
-Na verificação real no Chrome após a atualização, o cartão artt apresentou a prévia “Agora, quando eu escrevo aqui, será que ele corrige?” para a frase original do print. [Ver captura da prévia com Qwen3](qwen3-correcao-conservadora.jpg). Essa verificação cobre a geração da prévia; o suporte anterior de aplicação direta e desfazer está descrito na seção ChatGPT.
+Na verificação real no Chrome após a atualização, o cartão artt apresentou a prévia “Agora, quando eu escrevo aqui, será que ele corrige?” para a frase original do print. [Ver a prévia com Qwen3](captura-ia-local.png), em captura refeita em 05/12/2026 com a identidade visual atual, em uma página de exemplo e com o mesmo modelo local. Essa verificação cobre a geração da prévia; o suporte anterior de aplicação direta e desfazer está descrito na seção ChatGPT.
 
 ### Qualidade e limites
 
