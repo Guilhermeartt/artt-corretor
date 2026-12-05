@@ -42,7 +42,17 @@ enum ApplyOutcome {
 
 final class AccessibilityBridge {
     private let queue = DispatchQueue(label: "com.artt.corretor.accessibility", qos: .userInitiated)
-    private let alwaysDeniedBundleFragments = ["1password", "bitwarden", "lastpass", "keepass", "dashlane"]
+    // Password managers, the system's own credential windows and code generators are never read.
+    private let alwaysDeniedBundleFragments = [
+        "1password", "bitwarden", "lastpass", "keepass", "dashlane", "enpass", "keepersecurity", "callpod",
+        "nordpass", "proton.pass", "strongbox", "roboform", "com.apple.passwords", "keychain",
+        "securityagent", "loginwindow", "localauthentication", "authenticator", "authy"
+    ]
+    private static let privateHints = ["password", "senha", "passphrase", "passcode", "secret", "segredo", "cvv", "cvc",
+        "security code", "código de segurança", "codigo de seguranca", "verification code", "código de verificação",
+        "codigo de verificacao", "one-time", "token", "api key", "chave de api", "card number", "cartão", "cartao", "cpf", "cnpj"]
+    // Short hints count only as whole words, so "opinião" or "shopping" do not look like "pin".
+    private static let privateWords = try! NSRegularExpression(pattern: "\\b(pin|otp|totp|2fa|mfa)\\b")
     private let automaticDeniedBundleFragments = [
         "com.apple.terminal", "iterm", "warp", "ghostty", "alacritty", "wezterm", "kitty", "hyper",
         "com.apple.dt.xcode", "com.microsoft.vscode", "vscodium", "cursor", "sublimetext", "jetbrains",
@@ -117,7 +127,8 @@ final class AccessibilityBridge {
         let hints = [string(field, kAXTitleAttribute), string(field, kAXDescriptionAttribute),
                      string(field, kAXHelpAttribute), string(field, "AXPlaceholderValue")]
             .compactMap { $0 }.joined(separator: " ").lowercased()
-        guard !["password", "senha", "passphrase", "secret", "cvv", "security code", "código de segurança"].contains(where: { hints.contains($0) }) else { return false }
+        guard !Self.privateHints.contains(where: { hints.contains($0) }),
+              Self.privateWords.firstMatch(in: hints, range: NSRange(location: 0, length: hints.utf16.count)) == nil else { return false }
         if editable {
             var settable = DarwinBoolean(false)
             let settableValue = AXUIElementIsAttributeSettable(field, kAXValueAttribute as CFString, &settable) == .success && settable.boolValue

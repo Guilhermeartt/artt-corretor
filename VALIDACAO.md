@@ -1,16 +1,21 @@
 # Validação do artt Corretor
 
-Registro atualizado em 11/10/2026 no macOS 26.6.2 arm64 (Apple M4), com JDK
+Cada seção deste registro tem a data em que foi executada e descreve o projeto
+como ele era naquele dia. A rodada mais recente é a de
+[04 e 05/12/2026](#revisão-completa--04-e-05122026), no fim do arquivo; o que
+mudou desde as rodadas anteriores está listado lá.
+
+O registro inicial é de 11/10/2026, no macOS 26.6.2 arm64 (Apple M4), com JDK
 17.0.19, Swift 6.3, Node 22 e Ollama 0.34.3. O pacote anterior havia sido
 validado parcialmente em Linux; os testes abaixo foram feitos no Mac real.
 
-## Resultados executados
+## Resultados executados — 11/10/2026
 
 | Verificação | Resultado |
 | --- | --- |
 | `Instalar-artt.command` | App AppKit compilado e instalado em `~/Applications/artt Corretor.app`; motor LT 6.6 baixado do domínio oficial e SHA-256 conferido. |
 | `macos/Instalar-App.command --noninteractive` | Recompilação arm64 e assinatura ad hoc verificadas; o instalador preservou a versão anterior em backup. |
-| Motor próprio Java | Compilou com JDK 17 e iniciou via LaunchAgent em `127.0.0.1:8081`; LanguageTool interno apenas em `127.0.0.1:8082`. |
+| Motor próprio Java | Compilou com JDK 17 e iniciou via LaunchAgent em `127.0.0.1:8081`; LanguageTool interno apenas em `127.0.0.1:8082` (desde 04/12/2026, em uma porta de loopback sorteada a cada início). |
 | Regras reais pt-BR | `Eu vai para a escola. Voçe chegou.` retornou erro de concordância e ortografia com offsets UTF-16. |
 | Cache exato | Mesmo texto: primeira chamada ~1,3 s e repetição ~2,5 ms, com `MISS` e `HIT`; exemplo de execução, não promessa de latência geral. |
 | Segurança HTTP | `Host` ou `Origin` remoto recebeu 403; respostas sem CORS global. Corpo e resposta têm limites; redirecionamentos são recusados. |
@@ -19,17 +24,15 @@ validado parcialmente em Linux; os testes abaixo foram feitos no Mac real.
 | Testes da extensão | 15 testes Node passaram. A fixture automatizada em Chromium verificou 13 cenários de revisão, proteção de campos, dicionário, pausa e fluxo IA controlado. |
 | Sintaxe e metadados | Bash, JavaScript, Python e `Info.plist` validados; Java e Swift compilaram. |
 
-O teste instalado do proxy pode ser repetido com:
+Os comandos atuais de teste estão no [CONTRIBUTING.md](CONTRIBUTING.md). Com o
+motor instalado ativo, o teste do proxy pode ser repetido com
+`python3 tests/test-engine-wrapper.py`.
 
-```bash
-python3 tests/test-engine-wrapper.py
-node --test extension/tests/extension.test.js
-bash -n Instalar-artt.command engine/*.sh engine/*.command macos/Instalar-App.command
-```
-
-O teste de navegador usa Playwright e Chromium. Com o motor instalado ativo,
-`python3 tests/run-integration.py` executa a fixture em um perfil de navegador
-temporário. O teste do proxy acima também consulta a instalação ativa.
+O teste de navegador usa Playwright e Chromium, que não fazem parte do projeto:
+instale-os com `npm install --no-save playwright` na pasta do repositório (ou
+aponte `ARTT_TEST_DEPS` para uma pasta que tenha `node_modules`). Com o motor
+ativo, `python3 tests/run-browser.py` executa a fixture em um perfil de
+navegador temporário.
 
 ## Verificações manuais restantes
 
@@ -85,3 +88,47 @@ A atualização altera somente as fontes da extensão; não foi ativada na insta
 O bloqueio anterior encaminhava qualquer editor baseado em Lexical para **Copiar**. A fonte nova permite aplicação somente no compositor reconhecido em `web.whatsapp.com`: `DIV` com atributos esperados e nós Lexical textuais `P`/`span`. A edição usa `insertText`/`delete` nativos em ranges direcionados, offsets UTF-16, remapeamento pós-foco e reconciliação para verificar o texto; não grava diretamente no modelo Lexical. Guardas de texto obsoleto permanecem. Outros editores estruturados seguem com cópia; reescrita completa com IA no WhatsApp também segue com cópia.
 
 Em fixture local com Lexical 0.52+, passaram 5/5 cenários focados e 18/18 testes Node. Na suíte Chromium completa, 29 testes passaram e um foi explicitamente ignorado porque a API de fullscreen estava indisponível; não se reporta 30/30 aprovados. A cobertura incluiu integração com o modelo do editor, rerender, desfazer, segundo parágrafo e digitação, deleção nativa, stale update externo e fallback para cópia em formatação forte. Isso não valida uma conversa real no WhatsApp. A extensão não foi recarregada no Chrome nem testada em uma conversa real. Antes de ativar, preserve rascunhos, recarregue artt em `chrome://extensions` e recarregue a aba.
+
+## Revisão completa — 04 e 05/12/2026
+
+Rodada feita antes de abrir o repositório, em um Mac com Apple M4, 16 GB,
+macOS 26.6.2, JDK 17, Node 22 e Ollama 0.34.3. O motor foi reinstalado a partir
+do projeto com `engine/Instalar-Motor.command`. O aplicativo em `~/Applications`
+e a extensão carregada no navegador **não** foram atualizados nesta rodada: os
+testes abaixo usaram o código do projeto.
+
+O que mudou desde os registros acima:
+
+- O LanguageTool interno usa uma porta de loopback sorteada a cada início; antes era a 8082 fixa.
+- **Melhorar com IA** aceita também um serviço compatível com a API da OpenAI, com a chave no Keychain do macOS e confirmação do endereço a cada envio (`engine/Configurar-IA-API.command`).
+- Prazos da IA: 45 s para o modelo local e 25 s para a API. A extensão espera 28 s e o aplicativo 70 s. Um pedido novo cancela o anterior (`409 SUPERSEDED`), e um texto que a IA devolve igual vem marcado com `unchanged`.
+- `/v1/health` e `/v2/check` avisam quando o motor ainda está iniciando, e os clientes tentam de novo sozinhos.
+- `cacheSize=8000` em `engine/server.properties`. Com 1000, um texto longo com muitos erros era reanalisado inteiro a cada edição (1,8 a 3,4 s entre 10.000 e 19.000 caracteres); agora a nova conferência leva de 0,06 a 0,14 s.
+- `engine/Instalar-IA.command` preserva a posição da pasta de inferência do Ollama (instalações do Homebrew e do aplicativo oficial), testa uma resposta do modelo e desfaz a troca se o serviço não responder.
+- Iniciar e parar o motor também iniciam e param o serviço de IA local. `tests/run-integration.py` foi removido: repetia os cenários de `tests/run-browser.py`.
+
+| Verificação | Resultado |
+| --- | --- |
+| `node --test extension/tests/extension.test.js` | 27 de 27 testes passaram. |
+| `ArttEngineSafetyTest` e `ArttEnginePunctuationTest` (Java 17) | Passaram. |
+| `tests/IncrementalCheckTest.swift` (cliente do motor no aplicativo) | Passou. |
+| `macos/tests/` (três testes AppKit) | Passaram: avisos mantidos após aplicar uma sugestão, clique na sugestão e clique em sugestão de pontuação. |
+| Compilação do aplicativo com `swiftc` | Passou. |
+| `python3 tests/test-engine-wrapper.py` | Passou contra o motor instalado. |
+| `python3 tests/test-api-provider.py` | Passou: um motor separado e um serviço de API falso em loopback, com chave descartável apagada ao final. Cobre consentimento, chave ausente ou recusada, limites e destino. |
+| `engine/Configurar-IA-API.command` | Executado do início ao fim contra o serviço falso: chave gravada no Keychain, `ai.properties` com permissão 600 e sem a chave. Tudo foi removido depois e a IA local, restaurada. |
+| Aplicativo com IA por API (serviço falso) | Botão **Melhorar com IA ↗**; alerta com o endereço; **Cancelar** não gerou nenhum pedido ao serviço; **Enviar** levou à prévia e à aplicação. |
+| IA local real (`python3 tests/benchmark-ai.py`, 05/12) | 13 de 14 respostas aceitas (6 corrigidas, 7 devolvidas iguais) e 1 recusada com o texto preservado. Mediana de 0,76 s; a primeira chamada depois de o Ollama iniciar levou 7,9 s. Uma revisão por regras durante a geração respondeu em 31 ms. |
+| Extensão em Chromium (`python3 tests/run-browser.py`, 05/12) | 33 cenários passaram em três execuções seguidas, com Playwright 1.61.1 e o motor instalado: revisão e aplicação em `input`, `textarea`, `contenteditable`, popup, editor Lexical (WhatsApp), campos sensíveis, pausa, dicionário, IA com resposta controlada e posicionamento em rolagens, modal, `dialog`, tela cheia e iframe. |
+| IA por API na extensão (mesma suíte) | Três cenários novos: o popup e o cartão na página perguntam o endereço a cada envio, **Cancelar** não gera nenhum pedido ao motor, e a confirmação de um endereço não vale para outro. O motor é simulado nesses cenários. |
+| Editor do ChatGPT (`node tests/chatgpt-prosemirror-browser.cjs`, 05/12) | Passou com ProseMirror real: aplicação direta, estado do editor, emoji UTF-16, desfazer, recusa de texto alterado, IA aplicada e pontuação. |
+| Tempos de resposta (`python3 tests/benchmark-latency.py`, 04/12) | Tabela no [README](README.md#que-computador-é-preciso-e-quanto-demora). |
+
+Não verificado nesta rodada:
+
+- A extensão foi testada no Chromium do Playwright, com páginas de teste locais. Não foi recarregada no Chrome do dia a dia nem testada em conversas reais do WhatsApp Web ou do ChatGPT nesta rodada.
+- `engine/Instalar-IA.command` não foi executado até o fim neste Mac. Com os modelos em um disco externo, o macOS abre um aviso pedindo permissão para a cópia interna do Ollama acessar o volume, e o instalador esperou por essa resposta; o serviço anterior foi restaurado. A cópia do programa foi conferida à parte (o programa copiado encontrou a pasta de inferência e a aceleração Metal).
+- A IA por API não foi testada com um provedor real, só com o serviço falso em loopback.
+- Leitor de tela (VoiceOver) e navegação só por teclado não foram avaliados.
+
+Os testes de navegador precisaram de três ajustes, todos no próprio teste, sem mudança na extensão: o rótulo do indicador passou a ficar em um `span` dentro do botão, e a conferência de clique esperava o botão em si; como o indicador agora mantém as sugestões enquanto o texto é conferido de novo, dois passos clicavam antes de a extensão perceber um texto trocado pela página, e passaram a esperar por isso.

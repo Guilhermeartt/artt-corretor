@@ -1,10 +1,5 @@
 import Cocoa
 
-private final class IssueButton: NSButton {
-    var issue: CheckIssue?
-    var replacement: String?
-}
-
 /// Paleta artt: amarelo forte com tinta preta; fundos neutros que seguem o modo claro/escuro do Mac.
 private enum Palette {
     static let yellow = NSColor(calibratedRed: 1.0, green: 0.835, blue: 0.0, alpha: 1)
@@ -178,6 +173,13 @@ private final class ActivityBar: NSView {
     }
 }
 
+/// What the suggestions panel shows when there is no finding to list.
+private enum PanelState: Equatable {
+    case blank, clean, starting
+    case waiting(String)
+    case problem(title: String, detail: String)
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NSWindowDelegate, NSGestureRecognizerDelegate {
     private let accent = Palette.yellow
     private let activity = ActivityBar()
@@ -204,17 +206,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
     private var reviewButton: NSButton!
     private var rewriteButton: NSButton!
     private var applyButton: NSButton!
-    private var monitorCheckbox: NSButton!
     private var monitorMenu: NSMenuItem!
     private var hotKey: GlobalHotKey?
     private var snapshot: TextSnapshot?
     private var captureID = UUID()
     private var applyID = UUID()
     private var matches: [CheckIssue] = []
+    // Findings the user dismissed, by rule and words, so they stay dismissed while the text is edited.
     private var ignored: Set<String> = []
     // Findings kept on screen after a suggestion is applied, until the background
-    // recheck of the edited sentences confirms or replaces them.
-    private var optimistic: (text: String, matches: [CheckIssue], ignored: Set<String>)?
+    // recheck confirms or replaces them.
+    private var optimistic: (text: String, matches: [CheckIssue])?
+    private var shownState: PanelState?
+    // How the engine says the optional AI is set up; nil until it answers.
+    private var ai: AIStatus?
+    private var probing = false
+    // The status line still shows what the launch probe put there.
+    private var launchStatus = true
+    private var startingRetries = 0
     private var requestID = UUID()
     private var rewriteID = UUID()
     private var debounce: DispatchWorkItem?
@@ -246,10 +255,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
         monitorTimer = Timer.scheduledTimer(withTimeInterval: 0.8, repeats: true) { [weak self] _ in self?.monitorTick() }
         window.alphaValue = 0
         showWindow()
-        monitorEngine.check("Este é um teste.", language: "pt-BR") { [weak self] result in
-            guard let self = self, self.statusLabel.stringValue.hasPrefix("Pronto") else { return }
-            if case .failure = result { self.setStatus("Motor local indisponível. Inicie o motor para revisar (veja a saúde do sistema).", error: true) }
-        }
+        probeEngine()
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.4
             window.animator().alphaValue = 1
@@ -265,6 +271,61 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    // Coming back to the window is when the engine or the AI setup may have changed.
+    func windowDidBecomeKey(_ notification: Notification) { probeEngine() }
+
+    private var readyStatus: String {
+        if let status = ai, status.configured, status.remote, let host = status.host {
+            return "Pronto. A revisão acontece no seu Mac. Melhorar com IA envia o texto para \(host) só depois da sua confirmação."
+        }
+        return "Pronto. A revisão acontece no seu Mac e nenhuma alteração é automática."
+    }
+
+    /// Asks the engine whether it is running and where "Melhorar com IA" would send a text. No text is sent.
+    private func probeEngine(attempt: Int = 0) {
+        guard attempt > 0 || !probing else { return }
+        probing = true
+        monitorEngine.aiStatus { [weak self] result in
+            guard let self = self else { return }
+            self.probing = false
+            switch result {
+            case .success(let status):
+                self.ai = status
+                self.refreshAIControls()
+                guard status.starting else { self.launchNote(self.readyStatus); return }
+                self.launchNote(EngineError.starting.localizedDescription, busy: true)
+                guard attempt < 40 else { return }
+                self.probing = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.probeEngine(attempt: attempt + 1) }
+            case .failure(let error):
+                self.ai = nil
+                self.refreshAIControls()
+                self.launchNote(error.localizedDescription, error: true, health: true)
+            }
+        }
+    }
+
+    /// Writes to the status line only while nothing else has used it since launch.
+    private func launchNote(_ text: String, error: Bool = false, busy: Bool = false, health: Bool = false) {
+        guard launchStatus else { return }
+        setStatus(text, error: error, busy: busy, health: health)
+        launchStatus = true
+    }
+
+    /// The button says where the text goes: ↗ marks an API service outside this Mac.
+    private func refreshAIControls() {
+        guard rewriteButton != nil else { return }
+        if let status = ai, status.configured, status.remote, let host = status.host {
+            rewriteButton.title = "Melhorar com IA ↗"
+            rewriteButton.toolTip = "Envia o texto do revisor para \(host) com a sua chave de API, depois da sua confirmação, e mostra uma prévia antes de aplicar (⇧⌘I)"
+        } else {
+            rewriteButton.title = "Melhorar com IA"
+            rewriteButton.toolTip = ai == nil || ai?.starting == true ? "Gera uma versão melhorada e mostra uma prévia antes de aplicar (⇧⌘I)"
+                : ai?.configured == true ? "Gera uma versão melhorada com a IA instalada neste Mac e mostra uma prévia antes de aplicar (⇧⌘I)"
+                : "Opcional. Ative com engine/Instalar-IA.command (IA neste Mac) ou engine/Configurar-IA-API.command (sua chave de API)."
+        }
+    }
 
     private func createMenus() {
         let main = NSMenu()
@@ -614,7 +675,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
         statusDot.layer?.backgroundColor = NSColor.systemGreen.cgColor
         statusDot.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([statusDot.widthAnchor.constraint(equalToConstant: 9), statusDot.heightAnchor.constraint(equalToConstant: 9)])
-        statusLabel = label("Pronto. Tudo é analisado no seu Mac e nenhuma alteração é automática.", size: 12)
+        statusLabel = label(readyStatus, size: 12)
         statusLabel.textColor = .secondaryLabelColor
         statusLabel.maximumNumberOfLines = 2
         statusAction = button("Ver saúde do sistema", action: #selector(showHealth))
@@ -634,7 +695,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
         rewriteButton = button("Melhorar com IA", action: #selector(improveText))
         rewriteButton.image = symbol("sparkles", "IA")
         rewriteButton.imagePosition = .imageLeading
-        rewriteButton.toolTip = "Gera uma versão melhorada e mostra uma prévia antes de aplicar (⇧⌘I)"
+        refreshAIControls()
         reviewButton = button("Revisar", action: #selector(checkText))
         reviewButton.toolTip = "Revisar agora (⌘↩). A revisão também começa sozinha após uma pausa."
         copyButton = button("Copiar texto revisado", action: #selector(copyText))
@@ -648,8 +709,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
         actionRow.alignment = .centerY
         actionRow.spacing = 10
         stack.addArrangedSubview(actionRow)
-        monitorCheckbox = NSButton(checkboxWithTitle: "Acompanhar campo ativo (opcional)", target: self, action: #selector(toggleMonitor))
-        monitorCheckbox.state = .off
 
         NSLayoutConstraint.activate([
             originLabel.widthAnchor.constraint(equalTo: stack.widthAnchor),
@@ -659,7 +718,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
             statusLabel.widthAnchor.constraint(equalTo: statusRow.widthAnchor, constant: -190)
         ])
         panes.setContentHuggingPriority(NSLayoutConstraint.Priority(1), for: .vertical)
-        renderIssues(placeholder: "As sugestões aparecem aqui.")
+        renderIssues(.clean)
         refreshChrome()
     }
 
@@ -731,9 +790,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
     @objc private func captureSelectedText() {
         // A failed new capture must never leave an older target armed.
         applyID = UUID()
-        engine.cancelRewrite()
-        rewriteID = UUID(); activity.set("rewrite", false)
-        rewriteButton.isEnabled = true
+        cancelRewrite()
         snapshot = nil
         applyButton.isEnabled = false
         originLabel.stringValue = "Nenhuma seleção vinculada. Capture com ⌃⌥R ou cole o texto aqui."
@@ -763,19 +820,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
     private func setEditor(_ text: String) {
         debounce?.cancel()
         engine.cancel()
-        engine.cancelRewrite()
-        rewriteID = UUID(); activity.set("rewrite", false)
-        rewriteButton.isEnabled = true
+        cancelRewrite()
         requestID = UUID(); activity.set("review", false)
         ignored.removeAll()
         matches.removeAll()
         optimistic = nil
+        startingRetries = 0
         changingText = true
         textView.string = text
         textView.textStorage?.setAttributes(baseAttributes, range: NSRange(location: 0, length: text.utf16.count))
         textView.undoManager?.removeAllActions()
         changingText = false
-        renderIssues(placeholder: "Revisão em andamento…")
+        renderIssues(.waiting("Revisão em andamento…"))
         refreshChrome()
     }
 
@@ -789,9 +845,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
     }
 
     @objc private func languageChanged() {
-        engine.cancelRewrite()
-        rewriteID = UUID(); activity.set("rewrite", false)
-        rewriteButton.isEnabled = true
+        cancelRewrite()
         optimistic = nil
         UserDefaults.standard.set(language, forKey: "artt.language")
         invalidateMonitor()
@@ -802,20 +856,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
         guard !changingText else { return }
         let quiet = optimistic?.text == textView.string
         if let kept = optimistic, quiet {
-            ignored = kept.ignored
             matches = dictionary.filter(kept.matches, text: textView.string)
         } else {
             optimistic = nil
-            ignored.removeAll()
             matches = dictionary.filter(engine.reusableMatches(for: textView.string, language: language), text: textView.string)
         }
         requestID = UUID(); activity.set("review", false)
         engine.cancel()
-        engine.cancelRewrite()
-        rewriteID = UUID(); activity.set("rewrite", false)
-        rewriteButton.isEnabled = true
+        cancelRewrite()
         reviewButton.isEnabled = true
-        renderIssues(placeholder: quiet ? "Nenhuma sugestão pendente nesta revisão." : "Texto alterado. Atualizando a revisão…", animated: !quiet)
+        // Cards that are still valid stay still while the user types; only new findings slide in later.
+        renderIssues(quiet ? .clean : .waiting("Texto alterado. Atualizando a revisão…"), animated: false)
         refreshChrome()
         scheduleCheck()
     }
@@ -832,11 +883,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
         let text = textView.string
         let token = UUID()
         requestID = token
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            // Nothing to review is not a failure: back to the waiting state.
+            engine.cancel()
+            activity.set("review", false)
+            reviewButton.isEnabled = true
+            matches = []
+            optimistic = nil
+            renderIssues(.clean)
+            launchStatus = true
+            probeEngine()
+            return
+        }
         reviewButton.isEnabled = false
         activity.set("review", true)
         // After an applied suggestion the recheck runs quietly behind the kept findings.
         let quiet = optimistic?.text == text
-        if !quiet { optimistic = nil; setStatus("Analisando com o motor local…") }
+        if !quiet {
+            optimistic = nil
+            if startingRetries == 0 { setStatus("Analisando com o motor local…", busy: true) }
+        }
         engine.check(text, language: language) { [weak self] result in
             guard let self = self, self.requestID == token, self.textView.string == text else { return }
             self.reviewButton.isEnabled = true
@@ -844,46 +910,137 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
             self.optimistic = nil
             switch result {
             case .success(let matches):
+                self.startingRetries = 0
                 let confirmed = self.dictionary.filter(matches, text: text)
                 let signature: ([CheckIssue]) -> [String] = { $0.map { "\($0.identity)|\($0.replacements.map(\.value).joined(separator: "\u{1F}"))" } }
                 // Same findings as already shown: leave the cards untouched.
-                let same = quiet && signature(confirmed) == signature(self.matches)
+                let same = signature(confirmed) == signature(self.matches)
+                let shown = Set(self.visibleIssues.map(\.identity))
                 self.matches = confirmed
-                if !same { self.renderIssues(placeholder: "Nenhuma sugestão encontrada neste trecho.", animated: !quiet) }
+                if !same || confirmed.isEmpty { self.renderIssues(.clean, except: shown) }
                 let n = self.visibleIssues.count
-                self.setStatus(n == 0 ? "Tudo certo. Nenhuma sugestão para este texto." : "\(n) \(n == 1 ? "sugestão" : "sugestões") · escolha uma alternativa para aplicar no revisor. O original só muda quando você confirmar.")
+                self.setStatus(n == 0 ? "Tudo certo. Nenhuma sugestão para este texto."
+                    : "\(n) \(n == 1 ? "sugestão" : "sugestões") · escolha uma alternativa para aplicar no revisor.\(self.snapshot != nil ? " O original só muda quando você confirmar." : "")")
             case .failure(let error):
                 self.matches = []
-                self.renderIssues(placeholder: "A revisão está indisponível.")
-                self.setStatus(error.localizedDescription, error: true)
+                self.reviewFailed(error as? EngineError ?? .unavailable)
             }
         }
+    }
+
+    private func reviewFailed(_ error: EngineError) {
+        if error == .starting, startingRetries < 40 {
+            // The engine was just opened: wait for it instead of reporting a failure.
+            startingRetries += 1
+            renderIssues(.starting)
+            setStatus(error.localizedDescription, busy: true)
+            let work = DispatchWorkItem { [weak self] in self?.checkText() }
+            debounce = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: work)
+            return
+        }
+        startingRetries = 0
+        switch error {
+        case .oversized: renderIssues(.problem(title: "Texto longo demais", detail: "Revise trechos com até 20.000 caracteres."))
+        case .starting: renderIssues(.problem(title: "Motor ainda iniciando", detail: "O motor local não ficou pronto a tempo. Clique em Revisar para tentar de novo."))
+        default: renderIssues(.problem(title: "Revisão indisponível", detail: error.engineIsDown
+            ? "O motor local não respondeu. Use “Ver saúde do sistema” abaixo para diagnosticar." : error.localizedDescription))
+        }
+        report(error)
+    }
+
+    private func report(_ error: Error) {
+        setStatus(error.localizedDescription, error: true, health: (error as? EngineError)?.healthHelps ?? false)
+    }
+
+    private func rewriteEnded() {
+        activity.set("rewrite", false)
+        rewriteButton.isEnabled = true
+    }
+
+    /// Drops the AI request in flight; its answer, if it still comes, is ignored.
+    private func cancelRewrite() {
+        engine.cancelRewrite()
+        rewriteID = UUID()
+        rewriteEnded()
     }
 
     @objc private func improveText() {
         let original = textView.string
         guard !original.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { setStatus("Digite ou selecione um texto para melhorar com IA.", error: true); return }
-        guard original.utf16.count <= 4_000 else { setStatus("A IA aceita trechos com até 4.000 caracteres UTF-16.", error: true); return }
+        guard original.utf16.count <= 4_000 else { report(EngineError.aiOversized); return }
         let token = UUID()
         rewriteID = token
         rewriteButton.isEnabled = false
         activity.set("rewrite", true)
-        setStatus("Consultando IA local… A revisão normal continua disponível.")
-        engine.rewrite(original, language: language) { [weak self] result in
+        setStatus("Conferindo como a IA está configurada…", busy: true)
+        // Ask first where the text would go: an API service needs a yes before anything is sent.
+        engine.aiStatus { [weak self] result in
             guard let self = self, self.rewriteID == token, self.textView.string == original else { return }
-            self.rewriteButton.isEnabled = true
-            self.activity.set("rewrite", false)
             switch result {
-            case .success(let suggestion): self.previewRewrite(original: original, suggestion: suggestion, token: token)
-            case .failure(let error): self.setStatus(error.localizedDescription, error: true)
+            case .failure(let error):
+                self.rewriteEnded()
+                self.report(error)
+            case .success(let status):
+                self.ai = status
+                self.refreshAIControls()
+                if status.starting || status.keyMissing || !status.configured {
+                    self.rewriteEnded()
+                    self.report(status.starting ? EngineError.starting : status.keyMissing ? EngineError.aiKeyMissing : EngineError.aiNotConfigured)
+                } else {
+                    self.sendRewrite(original, to: status.remote ? status.host : nil, token: token)
+                }
             }
         }
     }
 
-    private func previewRewrite(original: String, suggestion: String, token: UUID) {
+    /// host is the API service the engine reported; the text goes there only after the user agrees.
+    private func sendRewrite(_ original: String, to host: String?, token: UUID) {
+        if let host = host {
+            let agreed = confirmRemote(host, characters: original.utf16.count)
+            // The alert is modal, but a global shortcut may have replaced the text meanwhile.
+            guard rewriteID == token, textView.string == original else { return }
+            guard agreed else {
+                cancelRewrite()
+                setStatus("Envio cancelado. O texto não saiu do seu Mac.")
+                return
+            }
+        }
+        setStatus(host.map { "Aguardando a IA em \($0)… A revisão normal continua disponível." }
+                  ?? "Consultando a IA neste Mac… A primeira resposta pode levar até um minuto.", busy: true)
+        engine.rewrite(original, language: language, remoteHost: host) { [weak self] result in
+            guard let self = self, self.rewriteID == token, self.textView.string == original else { return }
+            switch result {
+            case .success(let outcome):
+                self.rewriteEnded()
+                if outcome.unchanged { self.setStatus("A IA não encontrou nada para melhorar neste texto.") }
+                else { self.previewRewrite(original: original, suggestion: outcome.text, host: outcome.remote ? host : nil, token: token) }
+            case .failure(let error):
+                // The setup changed to another API service after it was read: ask about the new destination.
+                if case .remoteConsentRequired(let wanted)? = error as? EngineError, wanted != host {
+                    self.sendRewrite(original, to: wanted, token: token)
+                } else {
+                    self.rewriteEnded()
+                    self.report(error)
+                }
+            }
+        }
+    }
+
+    private func confirmRemote(_ host: String, characters: Int) -> Bool {
         let alert = NSAlert()
-        alert.messageText = "Compare a sugestão da IA local"
-        alert.informativeText = "A alteração será aplicada somente no revisor. Confira o texto antes de substituir a seleção original."
+        alert.messageText = "Enviar este texto para \(host)?"
+        let count = Self.numberFormat.string(from: NSNumber(value: characters)) ?? "\(characters)"
+        alert.informativeText = "O texto do revisor (\(count) caracteres) sai do seu Mac e vai para esse serviço de IA, com a sua chave de API. A revisão normal continua acontecendo só no seu Mac."
+        alert.addButton(withTitle: "Enviar para \(host)")
+        alert.addButton(withTitle: "Cancelar").keyEquivalent = "\u{1b}"
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
+    private func previewRewrite(original: String, suggestion: String, host: String?, token: UUID) {
+        let alert = NSAlert()
+        alert.messageText = host.map { "Compare a sugestão da IA (\($0))" } ?? "Compare a sugestão da IA local"
+        alert.informativeText = "A alteração será aplicada somente no revisor. Confira o texto antes de usá-lo."
         let comparison = NSStackView()
         comparison.orientation = .vertical
         comparison.alignment = .leading
@@ -895,14 +1052,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
         comparison.frame = NSRect(x: 0, y: 0, width: 560, height: 300)
         alert.accessoryView = comparison
         alert.addButton(withTitle: "Aplicar no revisor")
-        alert.addButton(withTitle: "Descartar")
+        alert.addButton(withTitle: "Descartar").keyEquivalent = "\u{1b}"
         guard alert.runModal() == .alertFirstButtonReturn else { setStatus("Sugestão de IA descartada."); return }
         guard rewriteID == token, textView.string == original else { setStatus("O texto mudou. Solicite uma nova sugestão.", error: true); return }
         let range = NSRange(location: 0, length: original.utf16.count)
         guard textView.shouldChangeText(in: range, replacementString: suggestion) else { setStatus("O revisor não permitiu a alteração.", error: true); return }
         textView.textStorage?.replaceCharacters(in: range, with: suggestion)
         textView.didChangeText()
-        setStatus("Sugestão de IA aplicada no revisor. Confira antes de substituir a seleção original.")
+        setStatus("Sugestão de IA aplicada no revisor. Confira o texto antes de usá-lo.")
     }
 
     private func rewritePreview(_ text: String) -> NSScrollView {
@@ -918,7 +1075,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
         return scroll
     }
 
-    private var visibleIssues: [CheckIssue] { matches.filter { !ignored.contains($0.identity) } }
+    private var visibleIssues: [CheckIssue] {
+        let text = textView.string
+        return ignored.isEmpty ? matches : matches.filter { !ignored.contains($0.ignoreKey(in: text)) }
+    }
 
     private func stateCard(symbol name: String, title: String, detail: String, tint: NSColor? = nil) -> NSView {
         let icon = NSImageView()
@@ -951,8 +1111,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
         return "GRAMÁTICA"
     }
 
-    private func renderIssues(placeholder: String, animated: Bool = true) {
-        issuesStack.arrangedSubviews.forEach { view in issuesStack.removeArrangedSubview(view); view.removeFromSuperview() }
+    /// state is what to say when there is nothing to list; cards in `shown` are already on screen and do not animate again.
+    private func renderIssues(_ state: PanelState, animated: Bool = true, except shown: Set<String> = []) {
         let current = visibleIssues
         changingText = true
         textView.textStorage?.setAttributes(baseAttributes, range: NSRange(location: 0, length: textView.string.utf16.count))
@@ -964,21 +1124,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
         countBadge.stringValue = "\(current.count)"
         countBadge.isHidden = current.isEmpty
         if current.isEmpty {
-            let blank = textView.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            let state: NSView
-            if blank {
-                state = stateCard(symbol: "text.cursor", title: "Aguardando texto", detail: "As sugestões de ortografia, gramática e estilo aparecem aqui assim que você escrever ou colar algo.")
-            } else if placeholder.hasPrefix("Nenhuma sugestão") {
-                state = stateCard(symbol: "checkmark.circle.fill", title: "Tudo certo", detail: "Não encontramos nada para corrigir neste texto.", tint: Palette.yellow)
-            } else if placeholder.localizedCaseInsensitiveContains("indispon") {
-                state = stateCard(symbol: "exclamationmark.triangle.fill", title: "Revisão indisponível", detail: "O motor local não respondeu. Use “Ver saúde do sistema” abaixo para diagnosticar.", tint: .systemRed)
-            } else {
-                state = stateCard(symbol: "ellipsis.circle", title: "Revisando…", detail: placeholder)
+            let effective = textView.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? PanelState.blank : state
+            // The same card is already there: leave it, so nothing flickers while typing.
+            if effective == shownState { return }
+            shownState = effective
+            issuesStack.arrangedSubviews.forEach { view in issuesStack.removeArrangedSubview(view); view.removeFromSuperview() }
+            let card: NSView
+            switch effective {
+            case .blank:
+                card = stateCard(symbol: "text.cursor", title: "Aguardando texto", detail: "As sugestões de ortografia, gramática e estilo aparecem aqui assim que você escrever ou colar algo.")
+            case .clean:
+                card = stateCard(symbol: "checkmark.circle.fill", title: "Tudo certo", detail: "Não encontramos nada para corrigir neste texto.", tint: Palette.yellow)
+            case .starting:
+                card = stateCard(symbol: "hourglass", title: "Motor iniciando…", detail: "O motor local leva alguns segundos para ficar pronto. A revisão começa sozinha.")
+            case .waiting(let detail):
+                card = stateCard(symbol: "ellipsis.circle", title: "Revisando…", detail: detail)
+            case .problem(let title, let detail):
+                card = stateCard(symbol: "exclamationmark.triangle.fill", title: title, detail: detail, tint: .systemRed)
             }
-            issuesStack.addArrangedSubview(state)
-            state.widthAnchor.constraint(equalTo: issuesStack.widthAnchor).isActive = true
+            issuesStack.addArrangedSubview(card)
+            card.widthAnchor.constraint(equalTo: issuesStack.widthAnchor).isActive = true
             return
         }
+        shownState = nil
+        issuesStack.arrangedSubviews.forEach { view in issuesStack.removeArrangedSubview(view); view.removeFromSuperview() }
         var cardIndex = 0
         for issue in current.prefix(100) {
             let card = CardView(stripe: true)
@@ -1045,8 +1214,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
             for field in content.arrangedSubviews.compactMap({ $0 as? NSTextField }) {
                 field.widthAnchor.constraint(equalTo: content.widthAnchor).isActive = true
             }
-            if animated { card.animateIn(delay: Double(min(cardIndex, 8)) * 0.05) }
-            cardIndex += 1
+            if animated && !shown.contains(issue.identity) {
+                card.animateIn(delay: Double(min(cardIndex, 8)) * 0.05)
+                cardIndex += 1
+            }
         }
         if current.count > 100 { issuesStack.addArrangedSubview(label("Exibindo 100 sugestões. Corrija alguns trechos para continuar.", size: 12)) }
     }
@@ -1058,34 +1229,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
         guard textView.shouldChangeText(in: issue.range, replacementString: replacement) else { return }
         // Set before editing: didChangeText() reaches textDidChange synchronously.
         let after = (textView.string as NSString).replacingCharacters(in: issue.range, with: replacement)
-        let stillIgnored = matches.filter { ignored.contains($0.identity) }
-        optimistic = (after, IncrementalCheckPlan.afterApplying(issue, replacement: replacement, to: matches),
-                      Set(IncrementalCheckPlan.afterApplying(issue, replacement: replacement, to: stillIgnored).map(\.identity)))
+        optimistic = (after, KeptFindings.afterApplying(issue, replacement: replacement, to: matches))
         textView.textStorage?.replaceCharacters(in: issue.range, with: replacement)
         textView.didChangeText()
         textView.setSelectedRange(NSRange(location: issue.offset, length: replacement.utf16.count))
         textView.scrollRangeToVisible(NSRange(location: issue.offset, length: replacement.utf16.count))
-        setStatus("Sugestão aplicada no revisor. A seleção original só muda ao confirmar Substituir seleção original.")
-    }
-
-    @objc private func locateSuggestion(_ sender: ChipButton) {
-        guard let issue = sender.issue, issue.snippet(in: textView.string) != nil else { return }
-        textView.setSelectedRange(issue.range)
-        textView.scrollRangeToVisible(issue.range)
-        window.makeFirstResponder(textView)
+        setStatus(snapshot != nil ? "Sugestão aplicada no revisor. O trecho original só muda quando você clicar em Substituir no original."
+                  : "Sugestão aplicada. Use Copiar texto revisado para levar o resultado.")
     }
 
     @objc private func ignoreSuggestion(_ sender: ChipButton) {
         guard let issue = sender.issue else { return }
-        ignored.insert(issue.identity)
-        renderIssues(placeholder: "Nenhuma sugestão pendente nesta revisão.")
+        ignored.insert(issue.ignoreKey(in: textView.string))
+        renderIssues(.clean, animated: false)
     }
 
     @objc private func addToDictionary(_ sender: ChipButton) {
         guard let issue = sender.issue, issue.isSpelling, let word = issue.snippet(in: textView.string) else { return }
         dictionary.add(word)
         matches = dictionary.filter(matches, text: textView.string)
-        renderIssues(placeholder: "Nenhuma sugestão pendente nesta revisão.")
+        renderIssues(.clean, animated: false)
         setStatus("“\(word)” adicionado ao dicionário pessoal. Regras de gramática continuam ativas.")
         monitorRequested = nil
     }
@@ -1126,7 +1289,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
         }
     }
 
-    private func setStatus(_ text: String, error: Bool = false) {
+    /// busy colours the dot while something is running; health offers "Ver saúde do sistema" next to the message.
+    private func setStatus(_ text: String, error: Bool = false, busy: Bool = false, health: Bool = false) {
+        launchStatus = false
         statusLabel.wantsLayer = true
         let fade = CATransition()
         fade.type = .fade
@@ -1135,9 +1300,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
         statusLabel.stringValue = text
         statusLabel.toolTip = text
         statusLabel.textColor = error ? .systemRed : .secondaryLabelColor
-        let busy = text.hasPrefix("Analisando") || text.hasPrefix("Consultando")
         statusDot.layer?.backgroundColor = (error ? NSColor.systemRed : (busy ? accent : NSColor.systemGreen)).cgColor
-        statusAction.isHidden = !(error && text.localizedCaseInsensitiveContains("indispon"))
+        statusAction.isHidden = !health
         refreshChrome()
     }
 
@@ -1181,7 +1345,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
     @objc private func toggleMonitor() {
         monitorEnabled.toggle()
         monitorMenu.state = monitorEnabled ? .on : .off
-        monitorCheckbox.state = monitorEnabled ? .on : .off
         gearMonitorItem?.state = monitorEnabled ? .on : .off
         invalidateMonitor()
         if monitorEnabled {
@@ -1253,11 +1416,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
                 self.monitorLabel.stringValue = "\(visible.count) sugestão(ões) · \(field.app.localizedName ?? "Aplicativo")"
                 self.monitorPreview.stringValue = visible.prefix(2).map { $0.message }.joined(separator: "\n")
                 self.monitorPanel.orderFrontRegardless()
-            case .failure:
+            case .failure(let error):
                 self.monitorPanel.orderOut(nil)
+                let reason = error as? EngineError
+                // An empty or oversized field is simply not reviewed; it is asked again only after it changes.
+                if reason == .empty || reason == .oversized { return }
                 self.monitorRequested = nil
-                self.monitorRetryAfter = Date().addingTimeInterval(10)
-                self.setStatus("O motor local está indisponível. O acompanhamento não enviou texto para serviços externos.", error: true)
+                self.monitorRetryAfter = Date().addingTimeInterval(reason == .starting ? 3 : 10)
+                if reason != .starting {
+                    self.setStatus("O motor local não respondeu ao acompanhamento do campo ativo. Nenhum texto saiu do seu Mac.", error: true, health: true)
+                }
             }
             }
         }
@@ -1293,9 +1461,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
     @objc(reviewSelection:userData:error:)
     func reviewSelection(_ pasteboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>) {
         applyID = UUID()
-        engine.cancelRewrite()
-        rewriteID = UUID(); activity.set("rewrite", false)
-        rewriteButton.isEnabled = true
+        cancelRewrite()
         captureID = UUID()
         snapshot = nil
         applyButton.isEnabled = false
@@ -1306,7 +1472,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
             return
         }
         guard text.utf16.count <= 20_000 else {
-            error.pointee = "Selecione um trecho com até 20.000 caracteres UTF-16." as NSString
+            error.pointee = "Selecione um trecho com até 20.000 caracteres." as NSString
             return
         }
         setEditor(text)
@@ -1330,8 +1496,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
 
     @objc private func about() {
         let alert = NSAlert()
-        alert.messageText = "artt Corretor · 0.1.0"
-        alert.informativeText = "Português do Brasil e de Portugal com motor local. A opção Melhorar com IA usa Ollama local após seu clique e mostra uma prévia. Texto revisado permanece na memória; somente preferências e palavras do dicionário são salvas."
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.1.0"
+        alert.messageText = "artt Corretor · \(version)"
+        alert.informativeText = "Português do Brasil e de Portugal com motor local. Melhorar com IA é opcional: usa um modelo instalado neste Mac ou, se você configurar, um serviço de API com a sua própria chave — sempre depois do seu clique, com confirmação antes de enviar e prévia antes de aplicar. O texto revisado fica só na memória; somente preferências e palavras do dicionário são salvas."
         alert.addButton(withTitle: "Fechar")
         alert.runModal()
     }
@@ -1344,7 +1511,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTextViewDelegate, NS
     func loadIssuesForTesting(_ issues: [CheckIssue], text: String) {
         setEditor(text)
         matches = issues
-        renderIssues(placeholder: "Nenhuma sugestão encontrada neste trecho.")
+        renderIssues(.clean)
     }
     #endif
 }

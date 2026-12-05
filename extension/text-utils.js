@@ -3,7 +3,17 @@
   const BLOCKS = new Set(['DIV', 'P', 'LI', 'UL', 'OL', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'PRE']);
   const ALLOWED = new Set(['DIV','P','SPAN','BR','B','STRONG','I','EM','U','S','DEL','SUB','SUP','UL','OL','LI','H1','H2','H3','H4','H5','H6','BLOCKQUOTE','PRE','CODE','A','FONT']);
   const MODEL_SELECTOR = '[data-slate-editor], [data-lexical-editor], [data-block], .ProseMirror, .ql-editor, .ck-editor__editable, .monaco-editor, [role="textbox"][data-editor]';
-  const SENSITIVE = /(?:password|passwd|senha|secret|segredo|token|one.?time|verification|(?<![a-z])otp(?![a-z])|cvv|cvc|credit.?card|cart[aã]o|cpf|cnpj|social.?security|email|e-mail)/i;
+  // Names that mark a field as private (any kind of field) or as an identifier (single-line
+  // inputs only, so that the body of an e-mail is still reviewed).
+  const SENSITIVE = /(?:pass(?:word|wd|code|phrase)|(?<![a-z])(?:pass|pwd|pin|otp|totp|2fa|mfa|cvv2?|cvc2?|ssn|iban|rg|cnh|pix)(?![a-z])|senha|secret|segredo|token|api.?key|one.?time|verifica(?:tion|ção|cao)|security.?code|c[oó]digo|credit.?card|card.?(?:number|holder)|cc.?(?:num|exp|csc)|cart[aã]o|cpf|cnpj|social.?security|passport|passaporte)/i;
+  const IDENTITY = /(?:e-?mail|login|usu[aá]rio|user.?name|telefone|celular|phone)/i;
+  const PRIVATE_AUTOCOMPLETE = new Set(['current-password','new-password','one-time-code','webauthn','username','email','tel','tel-national','tel-country-code','tel-area-code','tel-local','tel-extension']);
+  const MAX_DICTIONARY_WORDS = 5000, MAX_WORD_LENGTH = 60;
+  // Inputs that were a password field at some point stay private after a "show password" toggle.
+  const seenPassword = new WeakSet();
+  function rememberPasswordFields(root) {
+    for (const field of root.querySelectorAll('input[type="password"]')) seenPassword.add(field);
+  }
   function unicodeBoundary(text, offset) {
     const before=text.charCodeAt(offset-1),after=text.charCodeAt(offset);
     return !(before>=0xD800 && before<=0xDBFF && after>=0xDC00 && after<=0xDFFF);
@@ -19,6 +29,16 @@
   function shouldIgnore(match, text, words) {
     return match.rule && match.rule.issueType === 'misspelling' && words.has(normalizeWord(text.slice(match.offset, match.offset + match.length)));
   }
+  // The personal dictionary as it may be stored: single words, bounded in size and number.
+  function cleanDictionary(words) {
+    const kept = new Set();
+    for (const raw of Array.isArray(words) ? words : []) {
+      if (kept.size >= MAX_DICTIONARY_WORDS) break;
+      const word = normalizeWord(raw);
+      if (word && word.length <= MAX_WORD_LENGTH && !/\s/.test(word)) kept.add(word);
+    }
+    return [...kept];
+  }
   function sentenceBoundaries(text) {
     const boundaries=[0];
     const pattern=/(?:[.!?]+(?:[ \t]+|(?=\n)|$)|\n+)/g;
@@ -26,10 +46,10 @@
     if (boundaries[boundaries.length-1] !== text.length) boundaries.push(text.length);
     return boundaries;
   }
-  // The unchanged prefix/suffix anchor both ends in the old and new text. Include
-  // neighbouring sentences so rules that depend on context are recalculated.
-  function incrementalPlan(oldText, text, oldMatches) {
-    if (oldText === text) return {start:0,end:0,request:'',preserved:oldMatches.slice(),unchanged:true};
+  // Every check sends the whole text. While the answer is on its way, the findings outside
+  // the edited sentences (and their neighbours) stay on screen, shifted by the size of the edit.
+  function carryOver(oldText, text, oldMatches) {
+    if (oldText === text) return {unchanged:true,matches:oldMatches.slice()};
     let prefix=0;
     while (prefix<oldText.length && prefix<text.length && oldText[prefix]===text[prefix]) prefix++;
     let suffix=0;
@@ -37,21 +57,12 @@
     const boundaries=sentenceBoundaries(text);
     const before=boundaries.filter(offset=>offset<=prefix);
     const start=before[Math.max(0,before.length-2)];
-    const requestStart=before[Math.max(0,before.length-3)];
     const after=boundaries.filter(offset=>offset>=text.length-suffix);
     const end=after[Math.min(1,after.length-1)];
-    const requestEnd=after[Math.min(2,after.length-1)];
-    const oldEnd=end-(text.length-oldText.length);
-    const delta=text.length-oldText.length;
-    const preserved=oldMatches.filter(match=>match.offset+match.length<start || match.offset>oldEnd).map(match=>
+    const delta=text.length-oldText.length, oldEnd=end-delta;
+    const matches=oldMatches.filter(match=>match.offset+match.length<start || match.offset>oldEnd).map(match=>
       match.offset>oldEnd ? {...match,offset:match.offset+delta} : match);
-    return {start,end,requestStart,requestEnd,request:text.slice(requestStart,requestEnd),preserved,unchanged:false};
-  }
-  function mergeIncremental(plan, checkedMatches) {
-    const checked=checkedMatches.map(match=>({...match,offset:match.offset+plan.requestStart}))
-      .filter(match=>match.offset+match.length>=plan.start && match.offset<=plan.end);
-    return [...plan.preserved,...checked]
-      .sort((left,right)=>left.offset-right.offset || left.length-right.length);
+    return {unchanged:false,matches};
   }
   // After one suggestion is applied, the other findings of the last scan stay
   // valid: drop the applied one (and anything overlapping the replaced range)
@@ -78,11 +89,17 @@
   }
   function isEligible(el) {
     if (!el || el.nodeType !== 1 || el.disabled || el.readOnly || el.closest('[data-artt-ignore], [spellcheck="false"], [aria-hidden="true"]')) return false;
-    const ac = (el.getAttribute('autocomplete') || '').toLowerCase();
-    if (/^(?:cc-|current-password|new-password|one-time-code|email|tel|username)/.test(ac)) return false;
-    if (SENSITIVE.test([el.id, el.getAttribute('name'), el.getAttribute('aria-label'), el.getAttribute('placeholder')].filter(Boolean).join(' '))) return false;
+    const input = el.tagName === 'INPUT';
+    if (input && el.type === 'password') { seenPassword.add(el); return false; }
+    if (seenPassword.has(el)) return false;
+    const tokens = (el.getAttribute('autocomplete') || '').toLowerCase().split(/\s+/);
+    if (tokens.some(token => token.startsWith('cc-') || PRIVATE_AUTOCOMPLETE.has(token))) return false;
+    if (input && ['numeric','decimal','tel','email','url'].includes((el.getAttribute('inputmode') || '').toLowerCase())) return false;
+    // camelCase ids such as "userPin" are split so that the short names match as whole words.
+    const names = [el.id, el.getAttribute('name'), el.getAttribute('aria-label'), el.getAttribute('placeholder')].filter(Boolean).join(' ').replace(/([a-z\d])([A-Z])/g, '$1 $2');
+    if (SENSITIVE.test(names) || (input && IDENTITY.test(names))) return false;
     if (el.tagName === 'TEXTAREA') return true;
-    if (el.tagName === 'INPUT') return ['text', 'search'].includes(el.type);
+    if (input) return ['text', 'search'].includes(el.type);
     return el.isContentEditable && !el.closest('[contenteditable="false"]');
   }
   function editorRoot(el) {
@@ -163,7 +180,7 @@
     range.setEnd(last.node, end - last.start);
     return range;
   }
-  const api = {validRange, replaceChecked, normalizeWord, shouldIgnore, incrementalPlan, mergeIncremental, matchesAfterEdit, sameMatch, issueLabel, isEligible, editorRoot, plainEditorSupport, chatGPTEditorSupport, whatsAppEditorSupport, readEditor, rangeFor};
+  const api = {validRange, replaceChecked, normalizeWord, shouldIgnore, cleanDictionary, carryOver, matchesAfterEdit, sameMatch, issueLabel, isEligible, rememberPasswordFields, editorRoot, plainEditorSupport, chatGPTEditorSupport, whatsAppEditorSupport, readEditor, rangeFor};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.arttText = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

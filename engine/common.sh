@@ -12,6 +12,12 @@ ARTT_AGENT_PLIST="${HOME}/Library/LaunchAgents/${ARTT_AGENT_LABEL}.plist"
 ARTT_AGENT_SERVICE="gui/$(id -u)/${ARTT_AGENT_LABEL}"
 ARTT_API="http://127.0.0.1:8081/v2"
 ARTT_ENGINE_MARKER="artt-language-engine-v1"
+# Keychain item that holds the optional API key (see Configurar-IA-API.command).
+ARTT_KEY_SERVICE="artt-corretor-api-key"
+# The optional local AI (Ollama) runs as a service of its own.
+ARTT_AI_LABEL="com.artt.ollama"
+ARTT_AI_PLIST="${HOME}/Library/LaunchAgents/${ARTT_AI_LABEL}.plist"
+ARTT_AI_SERVICE="gui/$(id -u)/${ARTT_AI_LABEL}"
 
 artt_fail() {
   printf '\nartt: %s\n' "$*" >&2
@@ -65,21 +71,55 @@ artt_agent_loaded() {
   /bin/launchctl print "$ARTT_AGENT_SERVICE" >/dev/null 2>&1
 }
 
+# launchd can report a missing service while an earlier stop is still finishing, so a
+# failed bootout only counts as an error when the service is still there afterwards.
+artt_bootout_service() {
+  local artt_service="$1" artt_wait=0
+  /bin/launchctl print "$artt_service" >/dev/null 2>&1 || return 0
+  /bin/launchctl bootout "$artt_service" >/dev/null 2>&1 && return 0
+  while [ "$artt_wait" -lt 5 ]; do
+    /bin/launchctl print "$artt_service" >/dev/null 2>&1 || return 0
+    sleep 1
+    artt_wait=$((artt_wait + 1))
+  done
+  artt_fail "O serviço antigo não foi encerrado pelo macOS."
+}
+
 artt_bootout_agent() {
-  if artt_agent_loaded; then
-    if ! /bin/launchctl bootout "$ARTT_AGENT_SERVICE" >/dev/null 2>&1; then
-      # launchd can report a missing service while an earlier stop finishes.
-      local artt_wait=0
-      while [ "$artt_wait" -lt 5 ]; do
-        if ! artt_agent_loaded; then return 0; fi
-        sleep 1
-        artt_wait=$((artt_wait + 1))
-      done
-      artt_fail "O serviço antigo não foi encerrado pelo macOS."
-      return 1
-    fi
+  artt_bootout_service "$ARTT_AGENT_SERVICE"
+}
+
+# Starts the local AI service when Instalar-IA.command installed it. Never an error:
+# the review by rules does not depend on it.
+artt_start_ai_service() {
+  [ -f "$ARTT_AI_PLIST" ] || return 0
+  if /bin/launchctl print "$ARTT_AI_SERVICE" >/dev/null 2>&1; then
+    /bin/launchctl kickstart "$ARTT_AI_SERVICE" >/dev/null 2>&1 || true
+  else
+    /bin/launchctl bootstrap "gui/$(id -u)" "$ARTT_AI_PLIST" >/dev/null 2>&1 || true
   fi
-  return 0
+}
+
+# Current value of one key in ai.properties, or nothing. $1 is a sed pattern for the key.
+artt_ai_value() {
+  [ -f "${ARTT_ENGINE_ROOT}/ai.properties" ] || return 0
+  sed -n "s/^$1=//p" "${ARTT_ENGINE_ROOT}/ai.properties" | tail -n 1
+}
+
+# Rewrites ai.properties: enabled, provider, local model, API base URL, API model.
+# The API key never goes in this file; it lives in the macOS Keychain.
+artt_write_ai_config() {
+  local artt_tmp
+  artt_tmp="$(mktemp "${ARTT_ENGINE_ROOT}/.ai.XXXXXX")"
+  {
+    printf '# Escrito pelos scripts do artt (Instalar-IA e Configurar-IA-API).\n'
+    printf '# A chave de API fica no Keychain do macOS, nunca neste arquivo.\n'
+    printf 'enabled=%s\nprovider=%s\nmodel=%s\n' "$1" "$2" "$3"
+    [ -z "$4" ] || printf 'api.base_url=%s\n' "$4"
+    [ -z "$5" ] || printf 'api.model=%s\n' "$5"
+  } > "$artt_tmp"
+  chmod 600 "$artt_tmp"
+  mv -f "$artt_tmp" "${ARTT_ENGINE_ROOT}/ai.properties"
 }
 
 artt_api_ready() {
@@ -89,13 +129,11 @@ artt_api_ready() {
 }
 
 artt_assert_free_port() {
-  local artt_port
-  for artt_port in 8081 8082; do
-    if /usr/sbin/lsof -nP -iTCP:"$artt_port" -sTCP:LISTEN >/dev/null 2>&1; then
-      artt_fail "A porta local ${artt_port} já está em uso por outro processo. Feche esse servidor e execute Iniciar-Motor.command. O instalador não encerra processos de outros aplicativos."
-      return 1
-    fi
-  done
+  # Only 8081 is fixed. LanguageTool itself listens on a random loopback port.
+  if /usr/sbin/lsof -nP -iTCP:8081 -sTCP:LISTEN >/dev/null 2>&1; then
+    artt_fail "A porta local 8081 já está em uso por outro processo. Feche esse servidor e execute Iniciar-Motor.command. O instalador não encerra processos de outros aplicativos."
+    return 1
+  fi
 }
 
 artt_wait_ready() {
@@ -114,6 +152,8 @@ artt_xml_escape() {
   printf '%s' "$1" | sed -e 's/\&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g' -e "s/'/\&apos;/g"
 }
 
+# ProcessType is Standard on purpose: with Background, macOS throttles the motor and a
+# one-sentence check takes about a second instead of a few milliseconds.
 artt_write_agent() {
   local artt_java_xml artt_lt_xml artt_root_xml artt_classpath_xml artt_tmp_plist
   artt_java_xml="$(artt_xml_escape "$ARTT_JAVA_BIN")"
@@ -140,7 +180,7 @@ artt_write_agent() {
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
   <key>ThrottleInterval</key><integer>30</integer>
-  <key>ProcessType</key><string>Background</string>
+  <key>ProcessType</key><string>Standard</string>
   <key>StandardOutPath</key><string>${artt_root_xml}/stdout.log</string>
   <key>StandardErrorPath</key><string>${artt_root_xml}/stderr.log</string>
 </dict></plist>

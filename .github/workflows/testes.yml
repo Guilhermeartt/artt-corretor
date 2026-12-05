@@ -23,9 +23,25 @@ jobs:
           for script in Instalar-artt.command macos/Instalar-App.command engine/*.sh engine/*.command; do
             bash -n "$script"
           done
-          node --check extension/content.js
-          node --check extension/background.js
-          node --check extension/popup.js
+          for script in extension/*.js; do
+            node --check "$script"
+          done
+          python3 -m py_compile tests/*.py
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Testes do motor (Java)
+        run: |
+          # Gson 2.11.0 is the library the installed engine takes from LanguageTool 6.6; here it comes
+          # from Maven Central and is checked against the same SHA-256 before use.
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
+            --output "$RUNNER_TEMP/gson.jar" https://repo1.maven.org/maven2/com/google/code/gson/gson/2.11.0/gson-2.11.0.jar
+          echo "57928d6e5a6edeb2abd3770a8f95ba44dce45f3b23b7a9dc2b309c581552a78b  $RUNNER_TEMP/gson.jar" | shasum -a 256 --check
+          javac -encoding UTF-8 --release 17 -cp "$RUNNER_TEMP/gson.jar" -d "$RUNNER_TEMP/engine-classes" \
+            engine/src/ArttEngine.java tests/ArttEngineSafetyTest.java tests/ArttEnginePunctuationTest.java
+          java -cp "$RUNNER_TEMP/engine-classes:$RUNNER_TEMP/gson.jar" ArttEngineSafetyTest
+          java -cp "$RUNNER_TEMP/engine-classes:$RUNNER_TEMP/gson.jar" ArttEnginePunctuationTest
       - name: Teste incremental (Swift)
         run: |
           xcrun swiftc -swift-version 5 -parse-as-library macos/Sources/LanguageEngine.swift tests/IncrementalCheckTest.swift -o "$RUNNER_TEMP/incremental"

@@ -12,4 +12,5 @@ if ! artt_agent_loaded; then
   artt_write_agent
 fi
 artt_start_agent
+artt_start_ai_service
 printf 'artt: motor de português pronto em %s.\n' "$ARTT_API"

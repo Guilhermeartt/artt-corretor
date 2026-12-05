@@ -1,4 +1,14 @@
-# IA local opcional. Execute Instalar-IA.command para instalar qwen3:4b.
-# O app e a extensão enviam texto somente quando você clica em Reescrever.
+# IA opcional do botão "Melhorar com IA". A revisão por regras não depende dela.
+# Não edite à mão sem necessidade: Instalar-IA.command e Configurar-IA-API.command
+# escrevem este arquivo. A chave de API nunca fica aqui; ela vai para o Keychain do macOS.
 enabled=false
+
+# provider=local  -> modelo no Ollama deste computador (nada sai da máquina)
+# provider=api    -> serviço externo compatível com a API da OpenAI (o texto é enviado
+#                    ao serviço, só quando você clica e confirma)
+provider=local
 model=qwen3:4b
+
+# Usados apenas com provider=api:
+# api.base_url=https://api.openai.com/v1
+# api.model=

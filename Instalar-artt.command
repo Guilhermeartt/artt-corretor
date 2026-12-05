@@ -10,6 +10,10 @@ if [ "$(uname -s)" != "Darwin" ]; then
   echo "Execute este arquivo no macOS. A extensão está na pasta extension."
   exit 1
 fi
+if [ "$(id -u)" = "0" ]; then
+  echo "Abra este instalador na sua conta normal do Mac, sem sudo."
+  exit 1
+fi
 
 # Build first: no engine download occurs if the Apple toolchain is missing.
 /bin/bash "$package_dir/macos/Instalar-App.command" --noninteractive

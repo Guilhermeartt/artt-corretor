@@ -18,6 +18,7 @@ artt_fail() {
 }
 
 [[ "$(/usr/bin/uname -s)" == "Darwin" ]] || artt_fail 'este instalador exige macOS 13 ou superior.'
+[[ "$(/usr/bin/id -u)" != "0" ]] || artt_fail 'abra este instalador na sua conta normal do Mac, sem sudo.'
 ARTT_MAC_VERSION="$(/usr/bin/sw_vers -productVersion)"
 [[ "${ARTT_MAC_VERSION%%.*}" -ge 13 ]] || artt_fail 'este instalador exige macOS 13 ou superior.'
 ARTT_ARCH="$(/usr/bin/uname -m)"
@@ -58,7 +59,9 @@ printf 'Compilando artt Corretor para %s…\n' "$ARTT_ARCH"
   || artt_fail 'não foi possível compilar o gerador do ícone.'
 "$ARTT_BUILD_DIR/create-icon" "$ARTT_BUILD_DIR/artt.iconset"
 /usr/bin/iconutil -c icns "$ARTT_BUILD_DIR/artt.iconset" -o "$ARTT_APP/Contents/Resources/artt.icns"
-/usr/bin/codesign --force --sign - --identifier com.artt.corretor "$ARTT_APP"
+# Hardened runtime: other processes cannot inject code into the app (and borrow its
+# Accessibility permission) through DYLD_INSERT_LIBRARIES.
+/usr/bin/codesign --force --options runtime --sign - --identifier com.artt.corretor "$ARTT_APP"
 /usr/bin/codesign --verify --strict "$ARTT_APP"
 /bin/mkdir -p "$HOME/Applications"
 if [[ -e "$ARTT_DESTINATION" ]]; then
