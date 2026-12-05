@@ -1,6 +1,7 @@
 // Developer integration test. Requires Playwright, Chromium and the local engine.
 // Runs an isolated temporary extension copy; no production file is modified.
-// Run through run-integration.py.
+// Run through run-browser.py. ARTT_SCREENSHOT_DIR keeps the layout screenshots;
+// ARTT_NO_SANDBOX=1 is for containers where Chromium cannot use its sandbox.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -18,7 +19,7 @@ const {chromium} = require('playwright');
     context = await chromium.launchPersistentContext(path.join(temp,'profile'), {
       channel:'chromium', headless:true,
       ...(process.env.ARTT_BROWSER_PATH ? {executablePath:process.env.ARTT_BROWSER_PATH} : {}),
-      args:[`--disable-extensions-except=${ext}`,`--load-extension=${ext}`,'--no-sandbox'],
+      args:[`--disable-extensions-except=${ext}`,`--load-extension=${ext}`,...(process.env.ARTT_NO_SANDBOX ? ['--no-sandbox'] : [])],
       viewport:{width:1100,height:1000}
     });
     let worker = context.serviceWorkers()[0];
@@ -34,19 +35,45 @@ const {chromium} = require('playwright');
           if (value === '👋 Frase,, com vírgula.') match = {offset:value.indexOf(',,')+1,length:1,message:'Remova a vírgula repetida.',replacements:[{value:''}],rule:{issueType:'typographical',category:{id:'PUNCTUATION'}}};
           if (match) return Promise.resolve(new Response(JSON.stringify({matches:[match]}),{status:200,headers:{'Content-Type':'application/json'}}));
         }
+        // The optional AI is mocked whatever this computer has configured: a local model, or the API
+        // mode while arttRemoteHost names a service. arttRewrites keeps what was asked of the engine.
+        const json = (status, body) => Promise.resolve(new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}}));
+        const remoteHost = globalThis.arttRemoteHost || null;
+        if (url === 'http://127.0.0.1:8081/v1/health') return json(200, remoteHost
+          ? {status:'ok',aiConfigured:true,aiModel:'teste',aiProvider:'api',aiRemote:true,aiHost:remoteHost}
+          : {status:'ok',aiConfigured:true,aiModel:'teste',aiProvider:'local',aiRemote:false});
         if (url === 'http://127.0.0.1:8081/v1/rewrite') {
           const body = JSON.parse(init.body);
-          if (body.text.includes('[indisponível]')) return Promise.resolve(new Response(JSON.stringify({error:'AI_UNAVAILABLE'}),{status:503,headers:{'Content-Type':'application/json'}}));
-          return Promise.resolve(new Response(JSON.stringify({text:'Versão melhorada: '+body.text}),{status:200,headers:{'Content-Type':'application/json'}}));
+          (globalThis.arttRewrites ||= []).push(body);
+          if (body.text.includes('[indisponível]')) return json(503, {error:'AI_UNAVAILABLE'});
+          // Like the engine: in the API mode a text is only accepted with the consent for that address.
+          if (remoteHost && !(body.remote === true && body.remoteHost === remoteHost)) return json(428, {error:'REMOTE_CONSENT_REQUIRED',aiHost:remoteHost});
+          return json(200, {text:'Versão melhorada: '+body.text,remote:!!remoteHost});
         }
         return originalFetch(url, init);
       };
     });
+    // The overlay is a closed shadow root in normal use; this flag, which only the extension's
+    // own storage can hold, opens it so the test can look inside.
+    await worker.evaluate(()=>chrome.storage.local.set({enabled:true,language:'pt-BR',dictionary:[],pausedSites:[],debugOpenOverlay:true}));
+    // A card whose text changed underneath either refuses the click or is already closed.
+    const clickIfStillThere = async locator => { try { await locator.click({timeout:1500}); } catch (_) {} };
+    // Presses the badge until the card with the wanted button is open. A text that the page
+    // changed without an input event is noticed within 200 ms; until then the badge still counts
+    // the findings of the old text, and a press on it starts the new review and opens no card.
+    const openCard = async (badge, wanted) => {
+      for (let attempt = 1; ; attempt++) {
+        await badge.filter({hasText:/sugest/}).waitFor({timeout:30000});
+        await badge.click();
+        try { await wanted.waitFor({timeout:2000}); return; }
+        catch (error) { if (attempt === 5) throw error; }
+      }
+    };
+    const keepScreenshot = (target, name) => process.env.ARTT_SCREENSHOT_DIR ? target.screenshot({path:path.join(process.env.ARTT_SCREENSHOT_DIR,name)}) : null;
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', e=>errors.push(e.message));
     await page.goto(process.env.ARTT_FIXTURE_URL);
-    await worker.evaluate(()=>chrome.storage.local.set({enabled:true,language:'pt-BR',dictionary:[],pausedSites:[]}));
 
     if (!process.env.ARTT_LAYOUT_ONLY && !process.env.ARTT_LEXICAL_ONLY) {
     const popup = await context.newPage();
@@ -201,7 +228,7 @@ const {chromium} = require('playwright');
     await page.locator('[data-artt-overlay] .secondary').filter({hasText:'Melhorar com IA'}).click();
     await page.locator('[data-artt-overlay] .suggest').filter({hasText:'Aplicar no campo'}).waitFor();
     await page.locator('#plain').evaluate(el=>{el.value='Texto mudado fora do evento.';});
-    await page.locator('[data-artt-overlay] .suggest').filter({hasText:'Aplicar no campo'}).click();
+    await clickIfStillThere(page.locator('[data-artt-overlay] .suggest').filter({hasText:'Aplicar no campo'}));
     assert.equal(await page.locator('#plain').inputValue(),'Texto mudado fora do evento.');
     passed.push('inline IA: stale snapshot refuses replacement');
 
@@ -213,6 +240,65 @@ const {chromium} = require('playwright');
     assert.equal(await page.locator('[data-artt-overlay] .suggest').filter({hasText:'Aplicar no campo'}).count(),0);
     assert.equal(await page.locator('#unsupported').textContent(),'Texto rico.');
     passed.push('modeled rich editor IA: copy only, no mutation');
+
+    // IA por API: the address is confirmed on every send and nothing leaves before the answer.
+    const useAPI = host => worker.evaluate(value => { globalThis.arttRemoteHost = value; globalThis.arttRewrites = []; }, host);
+    const rewrites = () => worker.evaluate(() => globalThis.arttRewrites.map(body => [body.remote === true, body.remoteHost || null]));
+    await useAPI('api.exemplo.test');
+    await popup.bringToFront();
+    await popup.locator('#review-text').fill('Texto para a API.');
+    await popup.locator('#rewrite-button').click();
+    await popup.locator('#remote-confirm').waitFor();
+    assert.equal(await popup.locator('#remote-confirm-title').textContent(),'Enviar este texto para api.exemplo.test?');
+    assert.equal(await popup.locator('#mode-label').textContent(),'LOCAL + API');
+    assert.match(await popup.locator('#privacy-note').textContent(),/api\.exemplo\.test só quando você confirma/);
+    await popup.locator('#remote-cancel').click();
+    await popup.locator('#review-status').filter({hasText:'Nada saiu do seu computador'}).waitFor();
+    assert.equal(await popup.locator('#remote-confirm').isVisible(),false);
+    assert.deepEqual(await rewrites(),[]);
+    await popup.locator('#rewrite-button').click();
+    await popup.locator('#remote-send').filter({hasText:'Enviar para api.exemplo.test'}).click();
+    await popup.locator('#rewrite-preview').waitFor();
+    assert.equal(await popup.locator('#rewrite-suggestion').inputValue(),'Versão melhorada: Texto para a API.');
+    assert.equal(await popup.locator('#review-text').inputValue(),'Texto para a API.');
+    assert.deepEqual(await rewrites(),[[true,'api.exemplo.test']]);
+    passed.push('popup IA por API: address confirmed on every send, cancel sends nothing');
+
+    // The service changed between the question and the answer: the new address is asked about.
+    await popup.locator('#rewrite-button').click();
+    await popup.locator('#remote-confirm').waitFor();
+    await useAPI('outro.exemplo.test');
+    await popup.locator('#remote-send').click();
+    await popup.locator('#remote-confirm-title').filter({hasText:'Enviar este texto para outro.exemplo.test?'}).waitFor();
+    assert.equal(await popup.locator('#rewrite-preview').isVisible(),false);
+    assert.deepEqual(await rewrites(),[[true,'api.exemplo.test']]);
+    await popup.locator('#remote-cancel').click();
+    assert.deepEqual(await rewrites(),[[true,'api.exemplo.test']]);
+    passed.push('popup IA por API: consent for one address does not cover another');
+
+    await useAPI('api.exemplo.test');
+    await page.bringToFront();
+    const overlayPart = selector => page.locator('[data-artt-overlay] '+selector);
+    await page.locator('#plain').fill('Texto do campo para a API.');
+    await overlayPart('#badge').filter({hasText:/texto revisado/}).waitFor({timeout:30000});
+    await overlayPart('#badge').click();
+    await overlayPart('.secondary').filter({hasText:'Melhorar com IA'}).click();
+    await overlayPart('.message').filter({hasText:'Enviar este texto para api.exemplo.test?'}).waitFor();
+    assert.deepEqual(await rewrites(),[]);
+    await overlayPart('.secondary').filter({hasText:'Cancelar'}).click();
+    await overlayPart('#card').waitFor({state:'hidden'});
+    assert.deepEqual(await rewrites(),[]);
+    await overlayPart('#badge').click();
+    await overlayPart('.secondary').filter({hasText:'Melhorar com IA ↗'}).click();
+    await overlayPart('.note').filter({hasText:'sai do seu computador'}).waitFor();
+    await overlayPart('.suggest').filter({hasText:'Enviar para api.exemplo.test'}).click();
+    await overlayPart('.label').filter({hasText:'SUGESTÃO DA IA POR API'}).waitFor();
+    assert.equal(await page.locator('#plain').inputValue(),'Texto do campo para a API.');
+    await overlayPart('.suggest').filter({hasText:'Aplicar no campo'}).click();
+    assert.equal(await page.locator('#plain').inputValue(),'Versão melhorada: Texto do campo para a API.');
+    assert.deepEqual(await rewrites(),[[true,'api.exemplo.test']]);
+    passed.push('inline IA por API: confirmation card, cancel sends nothing, send shows preview and applies');
+    await useAPI(null);
     }
 
     if (!process.env.ARTT_LAYOUT_ONLY) {
@@ -244,8 +330,7 @@ const {chromium} = require('playwright');
     await whatsapp.evaluate(() => window.lexicalFixture.setParagraphs(['Primeiro parágrafo.','Voçe chegou.']));
     await whatsapp.waitForFunction(() => window.lexicalFixture.paragraphs()[1] === 'Voçe chegou.');
     await lexical.focus();
-    await lexicalBadge.filter({hasText:/sugest/}).waitFor({timeout:30000});
-    await lexicalBadge.click();
+    await openCard(lexicalBadge, lexicalSuggestion.filter({hasText:/^Você$/}));
     await lexicalSuggestion.filter({hasText:/^Você$/}).click();
     await whatsapp.waitForFunction(() => window.lexicalFixture.paragraphs()[1] === 'Você chegou.');
     assert.deepEqual(await whatsapp.evaluate(() => window.lexicalFixture.paragraphs()),['Primeiro parágrafo.','Você chegou.']);
@@ -258,8 +343,7 @@ const {chromium} = require('playwright');
     await whatsapp.evaluate(() => window.lexicalFixture.setParagraphs(['👋 Frase,, com vírgula.']));
     await whatsapp.waitForFunction(() => window.lexicalFixture.paragraphs()[0] === '👋 Frase,, com vírgula.');
     await lexical.focus();
-    await lexicalBadge.filter({hasText:/sugest/}).waitFor({timeout:30000});
-    await lexicalBadge.click();
+    await openCard(lexicalBadge, lexicalSuggestion.filter({hasText:'(remover)'}));
     await lexicalSuggestion.filter({hasText:'(remover)'}).click();
     await whatsapp.waitForFunction(() => window.lexicalFixture.paragraphs()[0] === '👋 Frase, com vírgula.');
     passed.push('WhatsApp Lexical: native deletion updates its model');
@@ -267,12 +351,10 @@ const {chromium} = require('playwright');
     await whatsapp.evaluate(() => window.lexicalFixture.setParagraphs(['Voçe chegou.']));
     await whatsapp.waitForFunction(() => window.lexicalFixture.paragraphs()[0] === 'Voçe chegou.');
     await lexical.focus();
-    await lexicalBadge.filter({hasText:/sugest/}).waitFor({timeout:30000});
-    await lexicalBadge.click();
+    await openCard(lexicalBadge, lexicalSuggestion.filter({hasText:/^Você$/}));
     await whatsapp.evaluate(() => window.lexicalFixture.setParagraphs(['Texto novo sem aquele erro.']));
     await whatsapp.waitForFunction(() => window.lexicalFixture.paragraphs()[0] === 'Texto novo sem aquele erro.');
-    const staleChip = lexicalSuggestion.filter({hasText:/^Você$/});
-    if (await staleChip.isVisible()) await staleChip.click();
+    await clickIfStillThere(lexicalSuggestion.filter({hasText:/^Você$/}));
     assert.deepEqual(await whatsapp.evaluate(() => window.lexicalFixture.paragraphs()),['Texto novo sem aquele erro.']);
     passed.push('WhatsApp Lexical: stale card cannot overwrite externally updated editor state');
 
@@ -281,9 +363,7 @@ const {chromium} = require('playwright');
     await whatsapp.evaluate(() => window.lexicalFixture.formatFirstText());
     await whatsapp.locator('#lexical strong').waitFor();
     await lexical.focus();
-    await lexicalBadge.filter({hasText:/sugest/}).waitFor({timeout:30000});
-    await lexicalBadge.click();
-    await lexicalSuggestion.filter({hasText:/^Copiar: Você$/}).waitFor();
+    await openCard(lexicalBadge, lexicalSuggestion.filter({hasText:/^Copiar: Você$/}));
     assert.equal(await lexicalSuggestion.filter({hasText:/^Você$/}).count(),0);
     assert.deepEqual(await whatsapp.evaluate(() => window.lexicalFixture.paragraphs()),['Voçe chegou.']);
     passed.push('WhatsApp Lexical: formatted node offers copy fallback without mutating model');
@@ -329,7 +409,8 @@ const {chromium} = require('playwright');
         const shadowHit = shadow.elementFromPoint(centerX,centerY);
         const documentHit = document.elementFromPoint(centerX,centerY);
         const describe = node => node && `${node.tagName || node.nodeName}#${node.id || ''}.${node.className || ''}`;
-        return {ok:shadowHit === badge,shadowHit:describe(shadowHit),documentHit:describe(documentHit),
+        // The badge label is a span inside the button; a press on it reaches the badge.
+        return {ok:shadowHit === badge || badge.contains(shadowHit),shadowHit:describe(shadowHit),documentHit:describe(documentHit),
           badgeRect:{left:r.left,top:r.top,right:r.right,bottom:r.bottom},hostRect:host.getBoundingClientRect().toJSON(),
           viewport:{width:innerWidth,height:innerHeight},scroll:{x:scrollX,y:scrollY}};
       });
@@ -360,7 +441,7 @@ const {chromium} = require('playwright');
     await layout.locator('#nested-area').scrollIntoViewIfNeeded();
     await layoutBadge.filter({hasText:/sugest/}).waitFor({timeout:10000});
     assertAnchored(await position('nested-area','nested-toggle'),'nested after scroll');
-    await layout.screenshot({path:'/tmp/artt-layout-nested.png'});
+    await keepScreenshot(layout, 'artt-layout-nested.png');
     await assertCardUsable('nested scroller');
     await layout.locator('[data-artt-overlay] .suggest').filter({hasText:/^Você$/}).click();
     assert.equal(await layout.locator('#nested-area').inputValue(),'Você chegou.');
@@ -397,10 +478,10 @@ const {chromium} = require('playwright');
     await layout.locator('#crm-area').fill('Voçe chegou.');
     await layoutBadge.filter({hasText:/sugest/}).waitFor({timeout:30000});
     assertAnchored(await position('crm-area','crm-toggle'),'transformed fixed CRM modal');
-    await layout.screenshot({path:'/tmp/artt-layout-crm-modal.png'});
+    await keepScreenshot(layout, 'artt-layout-crm-modal.png');
     await assertCardUsable('transformed fixed CRM modal');
     await layout.locator('#crm-area').evaluate(el=>{el.value='Texto alterado sem evento.';});
-    await layout.locator('[data-artt-overlay] .suggest').filter({hasText:/^Você$/}).click();
+    await clickIfStillThere(layout.locator('[data-artt-overlay] .suggest').filter({hasText:/^Você$/}));
     assert.equal(await layout.locator('#crm-area').inputValue(),'Texto alterado sem evento.');
     assert.equal(await layout.locator('#nested-area').inputValue(),'Você chegou.');
     await layout.locator('#crm-modal').evaluate(el=>{el.dataset.open='false';dispatchEvent(new Event('resize'));});
@@ -415,7 +496,7 @@ const {chromium} = require('playwright');
     const dialogPosition = await position('dialog-area','dialog-toggle');
     assert.equal(dialogPosition.hostInDialog,true,'overlay host must join native dialog top layer');
     assertAnchored(dialogPosition,'native dialog top layer');
-    await layout.screenshot({path:'/tmp/artt-layout-native-dialog.png'});
+    await keepScreenshot(layout, 'artt-layout-native-dialog.png');
     await assertCardUsable('native dialog top layer');
     await layout.locator('[data-artt-overlay] .suggest').filter({hasText:/^Você$/}).click();
     assert.equal(await layout.locator('#dialog-area').inputValue(),'Você chegou.');
@@ -430,7 +511,7 @@ const {chromium} = require('playwright');
       const fullscreenPosition = await position('fullscreen-area','fullscreen-toggle');
       assert.equal(fullscreenPosition.hostInFullscreen,true,'overlay host must join fullscreen subtree');
       assertAnchored(fullscreenPosition,'DOM fullscreen');
-      await layout.screenshot({path:'/tmp/artt-layout-fullscreen.png'});
+      await keepScreenshot(layout, 'artt-layout-fullscreen.png');
       await assertCardUsable('DOM fullscreen');
       await layout.locator('[data-artt-overlay] .suggest').filter({hasText:/^Você$/}).click();
       assert.equal(await layout.locator('#fullscreen-area').inputValue(),'Você chegou.');

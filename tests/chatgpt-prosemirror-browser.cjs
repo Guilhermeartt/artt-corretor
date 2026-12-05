@@ -1,6 +1,7 @@
 // Isolated Chromium test of the ChatGPT-shaped composer with real ProseMirror.
 // Dev dependencies: playwright, esbuild, prosemirror-model/state/view/schema-basic.
-// NODE_PATH may point to their installed node_modules. No live ChatGPT text is used.
+// NODE_PATH and ARTT_PM_MODULES may point to where they are installed (default: this
+// folder). No live ChatGPT text is used. ARTT_NO_SANDBOX=1 is for containers.
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -10,9 +11,6 @@ const {chromium} = require('playwright');
 const esbuild = require('esbuild');
 
 (async () => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'artt-chatgpt-'));
-  const extension = path.join(temp, 'extension');
-  fs.cpSync(path.resolve(__dirname, '../extension'), extension, {recursive:true});
   const bundle = await esbuild.build({
     stdin:{contents:`
       import {schema} from 'prosemirror-schema-basic';
@@ -24,14 +22,18 @@ const esbuild = require('esbuild');
         state:EditorState.create({schema,doc:schema.node('doc',null,[schema.node('paragraph',null,[schema.text(text)])])}),
         dispatchTransaction(transaction) { this.updateState(this.state.apply(transaction)); }
       });
-    `,resolveDir:process.env.ARTT_PM_MODULES || '/tmp/artt-pm-test'},
+    `,resolveDir:process.env.ARTT_PM_MODULES || __dirname},
     bundle:true,write:false,format:'iife',platform:'browser'
   });
+  // Created only after the bundle is built, so that a missing dependency leaves nothing behind.
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'artt-chatgpt-'));
+  const extension = path.join(temp, 'extension');
+  fs.cpSync(path.resolve(__dirname, '../extension'), extension, {recursive:true});
   let context;
   try {
     context = await chromium.launchPersistentContext(path.join(temp,'profile'), {
       channel:'chromium',headless:true,
-      args:[`--disable-extensions-except=${extension}`,`--load-extension=${extension}`,'--no-sandbox'],
+      args:[`--disable-extensions-except=${extension}`,`--load-extension=${extension}`,...(process.env.ARTT_NO_SANDBOX ? ['--no-sandbox'] : [])],
       viewport:{width:1100,height:800}
     });
     const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
@@ -44,10 +46,12 @@ const esbuild = require('esbuild');
           const offset = value.indexOf('Voçe');
           return new Response(JSON.stringify({matches:offset < 0 ? [] : [{offset,length:4,message:'Possível erro de ortografia',replacements:[{value:'Você'}],rule:{issueType:'misspelling'}}]}),{status:200});
         }
+        if (url.endsWith('/v1/health')) return new Response(JSON.stringify({status:'ok',aiConfigured:true,aiModel:'teste',aiProvider:'local',aiRemote:false}),{status:200});
         if (url.endsWith('/v1/rewrite')) return new Response(JSON.stringify({text:'Olá 👋 Você aqui.'}),{status:200});
         throw new Error('Unexpected URL');
       };
-      return chrome.storage.local.set({enabled:true,language:'pt-BR',pausedSites:[],dictionary:[]});
+      // debugOpenOverlay opens the overlay's shadow root, which is closed in normal use.
+      return chrome.storage.local.set({enabled:true,language:'pt-BR',pausedSites:[],dictionary:[],debugOpenOverlay:true});
     });
     const page = await context.newPage();
     const errors=[];
@@ -67,7 +71,8 @@ const esbuild = require('esbuild');
     await page.locator('[data-artt-overlay] #badge').filter({hasText:/sugest/}).waitFor({timeout:10000});
     await page.locator('[data-artt-overlay] #badge').click();
     await page.evaluate(()=>window.view.dispatch(window.view.state.tr.insertText('Texto alterado depois da revisão.',1,window.view.state.doc.content.size)));
-    await page.locator('[data-artt-overlay] .suggest').filter({hasText:/^Você$/}).click();
+    // The stale card either refuses the click or was already closed by the extension.
+    try { await page.locator('[data-artt-overlay] .suggest').filter({hasText:/^Você$/}).click({timeout:1500}); } catch (_) {}
     assert.equal(await page.evaluate(()=>window.view.state.doc.textContent),'Texto alterado depois da revisão.');
 
     await page.evaluate(()=>window.view.dispatch(window.view.state.tr.insertText('Olá 👋 Voçe aqui.',1,window.view.state.doc.content.size)));

@@ -42,7 +42,13 @@ node --test extension/tests/extension.test.js
 ```
 
 ```bash
-xcrun swiftc -swift-version 5 -parse-as-library macos/Sources/LanguageEngine.swift tests/IncrementalCheckTest.swift -o /tmp/artt-incremental && /tmp/artt-incremental
+xcrun swiftc -swift-version 5 -parse-as-library macos/Sources/LanguageEngine.swift tests/IncrementalCheckTest.swift -o "$TMPDIR/artt-incremental" && "$TMPDIR/artt-incremental"
+```
+
+Os testes do motor em Java usam o `gson.jar` que vem com o LanguageTool instalado (`engine/Instalar-Motor.command`), mas não chamam o motor:
+
+```bash
+GSON="$HOME/Library/Application Support/artt/engine/LanguageTool/libs/gson.jar"; javac -encoding UTF-8 --release 17 -cp "$GSON" -d "$TMPDIR/artt-engine-check" engine/src/ArttEngine.java tests/ArttEngineSafetyTest.java tests/ArttEnginePunctuationTest.java && java -cp "$TMPDIR/artt-engine-check:$GSON" ArttEngineSafetyTest && java -cp "$TMPDIR/artt-engine-check:$GSON" ArttEnginePunctuationTest
 ```
 
 Exigem o motor local em execução (`engine/Iniciar-Motor.command`):
@@ -51,13 +57,29 @@ Exigem o motor local em execução (`engine/Iniciar-Motor.command`):
 python3 tests/test-engine-wrapper.py
 ```
 
+```bash
+python3 tests/test-api-provider.py
+```
+
+O segundo sobe um motor separado e um serviço de API falso em loopback (com uma chave descartável, apagada ao final). `python3 tests/benchmark-latency.py` mede os tempos de resposta.
+
 Os testes de integração do aplicativo ficam em `macos/tests/`. Compile cada um com os arquivos de `macos/Sources/` exceto `main.swift`, por exemplo:
 
 ```bash
-xcrun swiftc -swift-version 5 -parse-as-library -framework Cocoa -framework Carbon -framework ApplicationServices macos/Sources/LanguageEngine.swift macos/Sources/SystemHealth.swift macos/Sources/Accessibility.swift macos/Sources/AppDelegate.swift macos/tests/KeepSuggestionsIntegration.swift -o /tmp/artt-keep && /tmp/artt-keep
+xcrun swiftc -swift-version 5 -parse-as-library -framework Cocoa -framework Carbon -framework ApplicationServices macos/Sources/LanguageEngine.swift macos/Sources/SystemHealth.swift macos/Sources/Accessibility.swift macos/Sources/AppDelegate.swift macos/tests/KeepSuggestionsIntegration.swift -o "$TMPDIR/artt-keep" && "$TMPDIR/artt-keep"
 ```
 
-O teste com navegador real (`python3 tests/run-browser.py`) precisa do Playwright; veja `VALIDACAO.md`.
+O teste com navegador real precisa do motor em execução e do Playwright com seu Chromium, que não fazem parte do projeto. Instale-os em uma pasta à parte e aponte `ARTT_TEST_DEPS` para ela:
+
+```bash
+npm install --prefix "$TMPDIR/artt-test-deps" --no-audit --no-fund playwright && "$TMPDIR/artt-test-deps/node_modules/.bin/playwright" install chromium
+```
+
+```bash
+ARTT_TEST_DEPS="$TMPDIR/artt-test-deps" python3 tests/run-browser.py
+```
+
+O teste do editor do ChatGPT (`tests/chatgpt-prosemirror-browser.cjs`) pede mais algumas bibliotecas; os comandos estão em [extension/README.md](extension/README.md).
 
 ## Enviar uma alteração
 
@@ -70,7 +92,7 @@ O teste com navegador real (`python3 tests/run-browser.py`) precisa do Playwrigh
 
 Alterações precisam preservar estes pontos:
 
-- **Tudo local.** O texto do usuário só vai para `127.0.0.1`. Nada de telemetria, serviços em nuvem ou endereços configuráveis para fora da máquina.
+- **Local por padrão.** A revisão só fala com `127.0.0.1`, sem telemetria. A única saída é a IA por API, opcional: destino vindo apenas de `ai.properties`, chave no Keychain e envio só com clique e confirmação do usuário. Veja [SECURITY.md](SECURITY.md).
 - **O usuário decide.** Nenhuma correção é aplicada sem clique. O texto original nunca é alterado quando mudou desde a última revisão.
 - **Campos sensíveis ficam de fora.** Senhas, cartões, códigos e e-mails não são lidos.
 - **Sem reescrever o HTML dos editores.** A extensão usa edição nativa do navegador para manter o histórico de desfazer.

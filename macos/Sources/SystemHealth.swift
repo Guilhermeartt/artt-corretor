@@ -8,6 +8,10 @@ private struct HealthResponse: Decodable {
     let status: String
     let aiConfigured: Bool?
     let aiModel: String?
+    // Present when the optional AI is an API service instead of a model on this Mac.
+    let aiRemote: Bool?
+    let aiHost: String?
+    let aiKeyMissing: Bool?
 }
 
 private struct OllamaModel: Decodable {
@@ -218,7 +222,7 @@ final class SystemHealthWindow: NSObject, NSWindowDelegate {
         root.addArrangedSubview(components)
         components.widthAnchor.constraint(equalTo: root.widthAnchor, constant: -48).isActive = true
 
-        let pathHeading = NSTextField(labelWithString: "Onde está o Qwen3")
+        let pathHeading = NSTextField(labelWithString: "Onde está o modelo de IA")
         pathHeading.font = .systemFont(ofSize: 16, weight: .semibold)
         root.addArrangedSubview(pathHeading)
         modelPath.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
@@ -261,8 +265,54 @@ final class SystemHealthWindow: NSObject, NSWindowDelegate {
         format.locale = Locale(identifier: "pt_BR")
         format.dateFormat = "dd/MM/yyyy 'às' HH:mm:ss"
         checked.stringValue = "Verificado em \(format.string(from: snapshot.checkedAt))"
-        let engineHealthy = snapshot.engine.value?.status == "ok"
-        let model = snapshot.engine.value?.aiModel
+        let health = snapshot.engine.value
+        let engineHealthy = health?.status == "ok"
+        let starting = health?.status == "starting"
+        let model = health?.aiModel
+        let remote = health?.aiRemote == true
+        addRow("Motor e LanguageTool", engineHealthy ? "Ativos · \(snapshot.engine.milliseconds ?? 0) ms"
+               : starting ? "Iniciando · a revisão começa em alguns segundos" : "Parados · abra engine/Iniciar-Motor.command",
+               healthy: engineHealthy, neutral: starting)
+        // AI is optional: without it the review is complete, so its absence is not a warning.
+        let aiReady: Bool
+        var aiAbsent = false
+        if remote {
+            aiReady = renderAPI(health, engineHealthy: engineHealthy)
+        } else if health?.aiConfigured == true || snapshot.service != nil {
+            aiReady = renderLocal(snapshot, model: model)
+        } else {
+            aiReady = false
+            aiAbsent = engineHealthy
+            addRow("IA (opcional)", health == nil ? "Sem resposta do motor"
+                   : "Não configurada. Use engine/Instalar-IA.command (IA neste Mac) ou engine/Configurar-IA-API.command (sua chave de API).",
+                   healthy: false, neutral: true)
+            showNoModel("Nenhum modelo de IA está configurado neste Mac.")
+        }
+        if !engineHealthy {
+            badge.stringValue = starting ? "● Motor iniciando…" : "● Atenção: motor parado"
+            badge.textColor = starting ? .systemOrange : .systemRed
+        } else {
+            badge.stringValue = aiReady ? "● Pronto para revisar e usar IA" : aiAbsent ? "● Revisão pronta · IA opcional não configurada" : "● Revisão pronta · confira a IA"
+            badge.textColor = aiReady || aiAbsent ? .systemGreen : .systemOrange
+        }
+    }
+
+    /// AI through an API service: there is no model on this Mac, only the address and the key in the Keychain.
+    private func renderAPI(_ health: HealthResponse?, engineHealthy: Bool) -> Bool {
+        let host = LanguageEngine.validHost(health?.aiHost)
+        let keyMissing = health?.aiKeyMissing == true
+        addRow("IA por API", host.map { "Serviço: \($0)" + (health?.aiModel.map { " · modelo \($0)" } ?? "") }
+               ?? "Endereço do serviço inválido · refaça engine/Configurar-IA-API.command", healthy: host != nil)
+        addRow("Chave de API", keyMissing ? "Não encontrada no Keychain · abra engine/Configurar-IA-API.command"
+               : "Guardada no Keychain do macOS. O artt nunca mostra nem copia a chave.", healthy: !keyMissing)
+        addRow("Envio de texto", "Somente quando você clica em Melhorar com IA e confirma o envio. A revisão normal não usa a internet.",
+               healthy: false, neutral: true)
+        showNoModel("A IA está configurada por API\(host.map { " (\($0))" } ?? ""). Nenhum modelo fica guardado neste Mac.")
+        return engineHealthy && host != nil && !keyMissing && health?.aiConfigured == true
+    }
+
+    /// AI on this Mac: the Ollama service of artt, the configured model and where its files are.
+    private func renderLocal(_ snapshot: SystemSnapshot, model: String?) -> Bool {
         let configured = snapshot.engine.value?.aiConfigured == true && model != nil
         let installed = model.flatMap { name in snapshot.installed.value?.models.first(where: { $0.name == name && ($0.size ?? 0) > 0 && $0.remoteModel == nil && $0.remoteHost == nil }) }
         let loaded = model.flatMap { name in snapshot.loaded.value?.models.contains(where: { $0.name == name }) }
@@ -272,13 +322,8 @@ final class SystemHealthWindow: NSObject, NSWindowDelegate {
                 && FileManager.default.isExecutableFile(atPath: service.executable.path)
                 && (service.volume.map { FileManager.default.fileExists(atPath: $0.path) } ?? true)
         } ?? false
-
-        badge.stringValue = engineHealthy && configured && installed != nil && storageReady ? "● Pronto para revisar e usar IA" :
-            engineHealthy ? "● Revisão pronta · confira a IA" : "● Atenção: motor indisponível"
-        badge.textColor = engineHealthy && configured && installed != nil && storageReady ? .systemGreen : (engineHealthy ? .systemOrange : .systemRed)
-        addRow("Motor e LanguageTool", engineHealthy ? "Ativos · \(snapshot.engine.milliseconds ?? 0) ms" : "Indisponíveis · execute engine/Iniciar-Motor.command", healthy: engineHealthy)
-        addRow("Ollama local", ollamaOnline ? "Ativo · \(snapshot.installed.milliseconds ?? 0) ms" : "Indisponível · inicie o serviço artt do Ollama", healthy: ollamaOnline)
-        addRow("Modelo configurado", configured ? model! : "IA não configurada · execute engine/Instalar-IA.command", healthy: configured)
+        addRow("Ollama local", ollamaOnline ? "Ativo · \(snapshot.installed.milliseconds ?? 0) ms" : "Sem resposta · abra engine/Iniciar-Motor.command para iniciar o serviço", healthy: ollamaOnline)
+        addRow("Modelo configurado", configured ? model! : snapshot.engine.value == nil ? "Sem resposta do motor" : "IA não configurada · execute engine/Instalar-IA.command", healthy: configured)
         addRow("Modelo baixado", !configured ? "Aguardando configuração" :
                snapshot.installed.value == nil ? "Não foi possível consultar o Ollama" :
                installed != nil ? "Sim · \(ByteCountFormatter.string(fromByteCount: installed!.size ?? 0, countStyle: .file))" : "Não encontrado no Ollama local",
@@ -292,23 +337,42 @@ final class SystemHealthWindow: NSObject, NSWindowDelegate {
         currentDirectory = snapshot.service?.models
         if let service = snapshot.service {
             let directory = service.models
-            let manifest = directory.appendingPathComponent("manifests/registry.ollama.ai/library/qwen3/4b")
+            let manifest = model.flatMap(Self.manifestPath).map { directory.appendingPathComponent($0) }
             let exists = FileManager.default.fileExists(atPath: directory.path)
-            let specific = model == "qwen3:4b" && FileManager.default.fileExists(atPath: manifest.path)
+            let specific = manifest.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
             if let volume = service.volume {
                 let mounted = FileManager.default.fileExists(atPath: volume.path)
                 addRow("Volume dos modelos", mounted ? "Montado · \(volume.path)" : "Não montado · conecte \(volume.lastPathComponent)", healthy: mounted)
             }
             let executablePresent = FileManager.default.isExecutableFile(atPath: service.executable.path)
             addRow("Runtime Ollama", executablePresent ? "Encontrado" : "Binário não encontrado", healthy: executablePresent)
-            modelPath.stringValue = "Pasta dos modelos: \(directory.path)\nManifesto Qwen3 4B: \(manifest.path)\nArquivos binários: \(directory.appendingPathComponent("blobs").path)\nRuntime Ollama: \(service.executable.path)\n\(exists ? "Pasta presente" : "Pasta não encontrada")\(specific ? " · manifesto Qwen3 4B presente" : "")"
+            modelPath.stringValue = "Pasta dos modelos: \(directory.path)\n"
+                + (manifest.map { "Manifesto de \(model ?? "modelo"): \($0.path)\n" } ?? "")
+                + "Arquivos binários: \(directory.appendingPathComponent("blobs").path)\nRuntime Ollama: \(service.executable.path)\n"
+                + (exists ? "Pasta presente" : "Pasta não encontrada") + (specific ? " · manifesto do modelo presente" : "")
             copyButton.isEnabled = true
             revealButton.isEnabled = exists
         } else {
-            modelPath.stringValue = "O caminho do modelo não foi encontrado na configuração do serviço artt. Consulte ~/Library/LaunchAgents/com.artt.ollama.plist."
-            copyButton.isEnabled = false
-            revealButton.isEnabled = false
+            showNoModel("O caminho do modelo não foi encontrado na configuração do serviço artt. Consulte ~/Library/LaunchAgents/com.artt.ollama.plist.")
         }
+        return configured && installed != nil && storageReady
+    }
+
+    private func showNoModel(_ text: String) {
+        currentDirectory = nil
+        modelPath.stringValue = text
+        copyButton.isEnabled = false
+        revealButton.isEnabled = false
+    }
+
+    /// Where Ollama keeps the manifest of a model such as "qwen3:4b"; nil when the name is not a plain one.
+    private static func manifestPath(_ model: String) -> String? {
+        let parts = model.split(separator: ":", maxSplits: 1).map(String.init)
+        guard let name = parts.first, !name.isEmpty else { return nil }
+        let path = (name.contains("/") ? name : "library/" + name) + "/" + (parts.count > 1 ? parts[1] : "latest")
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-/")
+        guard path.unicodeScalars.allSatisfy(allowed.contains), !path.contains(".."), !path.contains("//") else { return nil }
+        return "manifests/registry.ollama.ai/" + path
     }
 
     private func addRow(_ title: String, _ detail: String, healthy: Bool, neutral: Bool = false) {

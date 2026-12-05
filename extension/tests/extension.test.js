@@ -28,30 +28,25 @@ test('dictionary suppresses spelling only, preserving grammatical warnings',()=>
   assert.equal(U.shouldIgnore({offset:0,length:4,rule:{issueType:'misspelling'}},'ARTT',dictionary),true);
   assert.equal(U.shouldIgnore({offset:0,length:4,rule:{issueType:'grammar'}},'ARTT',dictionary),false);
 });
-test('incremental review preserves distant findings and shifts UTF-16 offsets',()=>{
+test('findings away from the edit stay on screen with shifted UTF-16 offsets',()=>{
   const old='Primeira frase. Segunda com erro. Terceira frase. Quarta com erro. Quinta frase.';
   const next='Primeira frase. Segunda com erro. Terceira frase. Quarta com texto errado. Quinta frase.';
   const distant={offset:old.indexOf('Primeira'),length:8,rule:{id:'A'}};
   const changed={offset:old.indexOf('erro',old.indexOf('Quarta')),length:4,rule:{id:'B'}};
-  const plan=U.incrementalPlan(old,next,[distant,changed]);
-  assert.ok(plan.request.length<next.length);
-  assert.ok(plan.request.includes('Quarta com texto errado'));
-  assert.deepEqual(plan.preserved,[distant]);
-  const merged=U.mergeIncremental(plan,[{offset:plan.request.indexOf('errado'),length:6,rule:{id:'C'}}]);
-  assert.equal(merged[1].offset,next.indexOf('errado'));
-  const contextOnly=U.mergeIncremental(plan,[{offset:0,length:2,rule:{id:'EDGE'}}]);
-  assert.equal(contextOnly.length,1,'findings at an artificial request boundary are not published');
+  const carried=U.carryOver(old,next,[distant,changed]);
+  assert.equal(carried.unchanged,false);
+  assert.deepEqual(carried.matches,[distant],'the edited sentence waits for the engine');
   const longer=old+' Sexta frase. Sétima frase.';
-  const inserted=U.incrementalPlan(longer,longer.replace('Quarta','Quarta 👋'),[distant,{offset:longer.indexOf('Sétima'),length:6}]);
-  assert.equal(inserted.preserved.at(-1).offset,longer.indexOf('Sétima')+3);
+  const inserted=U.carryOver(longer,longer.replace('Quarta','Quarta 👋'),[distant,{offset:longer.indexOf('Sétima'),length:6}]);
+  assert.equal(inserted.matches.at(-1).offset,longer.indexOf('Sétima')+3);
 });
-test('incremental review invalidates boundary matches and falls back for one sentence',()=>{
+test('sentences next to the edit are not carried over, and an unchanged text keeps everything',()=>{
   const old='Uma frase. Outra frase. Mais uma.';
   const next='Uma frase. Outra frase alterada. Mais uma.';
-  const plan=U.incrementalPlan(old,next,[{offset:old.indexOf('Outra'),length:5},{offset:old.indexOf('Mais'),length:4}]);
-  assert.equal(plan.preserved.length,0,'neighboring sentence findings need reevaluation');
-  assert.equal(U.incrementalPlan('Uma frase extensa','Uma frase alterada',[]).request,'Uma frase alterada');
-  assert.equal(U.incrementalPlan(old,old,[{offset:0,length:1}]).unchanged,true);
+  const findings=[{offset:old.indexOf('Outra'),length:5},{offset:old.indexOf('Mais'),length:4}];
+  assert.equal(U.carryOver(old,next,findings).matches.length,0,'neighbouring sentences need the engine again');
+  const same=U.carryOver(old,old,findings);
+  assert.equal(same.unchanged,true);assert.deepEqual(same.matches,findings);
 });
 test('punctuation category survives the service worker and is not hidden by the dictionary',()=>{
   const text='👋 Olá mundo';
@@ -102,31 +97,72 @@ test('rewrite posts bounded UTF-16 text only to local endpoint and validates rep
   const request={type:'artt-rewrite',text:'Olá 👋',language:'pt-PT'};
   let seen;
   const result=await B.rewrite(request,async(url,init)=>{seen={url,init};return{ok:true,status:200,json:async()=>({text:'Olá, 👋!'})};});
-  assert.deepEqual(result,{ok:true,text:'Olá, 👋!'});
+  assert.deepEqual(result,{ok:true,text:'Olá, 👋!',remote:false,unchanged:false});
   assert.equal(seen.url,'http://127.0.0.1:8081/v1/rewrite');
-  assert.deepEqual(JSON.parse(seen.init.body),{text:'Olá 👋',language:'pt-PT'});
+  assert.deepEqual(JSON.parse(seen.init.body),{text:'Olá 👋',language:'pt-PT'},'no consent is sent unless the user gave it');
   assert.equal(seen.init.credentials,'omit');assert.equal(seen.init.redirect,'error');
   assert.equal(B.validateRewriteRequest({...request,text:'x'.repeat(4001)}),'INVALID_TEXT');
   assert.equal(B.validateRewriteRequest({...request,text:'x'.repeat(3999)+'👋'}),'INVALID_TEXT');
   assert.equal(B.validateRewriteRequest({...request,endpoint:'https://example.com'}),'INVALID_REQUEST');
   assert.equal(B.validateRewriteRequest({...request,language:'en-US'}),'INVALID_LANGUAGE');
   assert.equal((await B.rewrite(request,async()=>({ok:true,status:200,json:async()=>({text:42})}))).error,'INVALID_RESPONSE');
+  const same=await B.rewrite(request,async()=>({ok:true,status:200,json:async()=>({text:'Olá 👋',unchanged:true,remote:false})}));
+  assert.equal(same.unchanged,true);
 });
-test('AI failures are isolated from normal checking',async()=>{
+test('text goes to an API service only with the confirmed host, and the engine can ask for it',async()=>{
   const request={type:'artt-rewrite',text:'Texto',language:'pt-BR'};
-  for (const [status,error] of [[503,'AI_UNAVAILABLE'],[429,'AI_BUSY'],[504,'TIMEOUT']]) {
-    assert.equal((await B.rewrite(request,async()=>({ok:false,status}))).error,error);
+  let body;
+  const reply=async(_url,init)=>{body=JSON.parse(init.body);return{ok:true,status:200,json:async()=>({text:'Texto.',remote:true})};};
+  const sent=await B.rewrite({...request,remote:true,remoteHost:'api.openai.com'},reply);
+  assert.deepEqual(body,{text:'Texto',language:'pt-BR',remote:true,remoteHost:'api.openai.com'});
+  assert.equal(sent.remote,true);
+  let called=false;
+  for (const bad of [{remote:true},{remote:'true',remoteHost:'api.openai.com'},{remoteHost:'api.openai.com'},{remote:true,remoteHost:'https://api.openai.com/v1'},{remote:true,remoteHost:'a b'},{remote:false,remoteHost:'api.openai.com'}]) {
+    assert.equal((await B.rewrite({...request,...bad},async()=>{called=true;})).error,'INVALID_REQUEST');
+  }
+  assert.equal(called,false,'a malformed consent never reaches the network');
+  const needed=await B.rewrite(request,async()=>({ok:false,status:428,json:async()=>({error:'REMOTE_CONSENT_REQUIRED',aiHost:'api.openai.com'})}));
+  assert.deepEqual(needed,{ok:false,error:'REMOTE_CONSENT_REQUIRED',host:'api.openai.com'});
+  const odd=await B.rewrite(request,async()=>({ok:false,status:428,json:async()=>({error:'REMOTE_CONSENT_REQUIRED',aiHost:'<script>'})}));
+  assert.equal(odd.host,null,'a host that does not look like one is never shown');
+});
+test('AI failures keep the code the engine gave and are isolated from normal checking',async()=>{
+  const request={type:'artt-rewrite',text:'Texto',language:'pt-BR'};
+  for (const [status,error] of [[503,'AI_UNAVAILABLE'],[429,'AI_LIMIT'],[504,'TIMEOUT'],[500,'SERVER_ERROR']]) {
+    assert.deepEqual(await B.rewrite(request,async()=>({ok:false,status})),{ok:false,error});
+  }
+  for (const [status,error] of [[503,'AI_KEY_MISSING'],[503,'AI_KEY_REJECTED'],[429,'AI_PROVIDER_LIMIT'],[503,'AI_REQUEST_REJECTED'],[503,'AI_NETWORK'],[409,'SUPERSEDED'],[503,'ENGINE_STARTING'],[503,'ENGINE_UNAVAILABLE']]) {
+    assert.deepEqual(await B.rewrite(request,async()=>({ok:false,status,json:async()=>({error})})),{ok:false,error});
   }
   const check=await B.check({type:'artt-check',text:'Texto',language:'pt-BR'},async()=>({ok:true,json:async()=>({matches:[]})}));
   assert.equal(check.ok,true);
 });
 test('unsafe rewrite is returned as a failure without exposing replacement text',async()=>{
   const request={type:'artt-rewrite',text:'agora quando eu escrevoauqi sera que ele corrige',language:'pt-BR'};
-  const result=await B.rewrite(request,async()=>({ok:false,status:422,json:async()=>({error:'UNSAFE_REWRITE'})}));
+  const result=await B.rewrite(request,async()=>({ok:false,status:422,json:async()=>({error:'UNSAFE_REWRITE',text:'vazou'})}));
   assert.deepEqual(result,{ok:false,error:'UNSAFE_REWRITE'});
-  assert.equal('text' in result,false,'caller must retain the original text on unsafe rewrite');
   const unknown=await B.rewrite(request,async()=>({ok:false,status:422,json:async()=>({error:'SOMETHING_ELSE'})}));
-  assert.deepEqual(unknown,{ok:false,error:'SERVER_ERROR',status:422});
+  assert.deepEqual(unknown,{ok:false,error:'SERVER_ERROR'});
+});
+test('the engine says where the optional AI would send a text',async()=>{
+  const health=payload=>async(url,init)=>{assert.equal(url,'http://127.0.0.1:8081/v1/health');assert.equal(init.credentials,'omit');return{ok:true,status:200,json:async()=>payload};};
+  assert.deepEqual(await B.aiStatus(health({status:'ok',aiConfigured:true,aiModel:'qwen3:4b',aiProvider:'local',aiRemote:false})),
+    {ok:true,starting:false,configured:true,remote:false,host:null,keyMissing:false});
+  assert.deepEqual(await B.aiStatus(health({status:'ok',aiConfigured:true,aiProvider:'api',aiRemote:true,aiHost:'api.openai.com'})),
+    {ok:true,starting:false,configured:true,remote:true,host:'api.openai.com',keyMissing:false});
+  const noKey=await B.aiStatus(health({status:'ok',aiConfigured:false,aiRemote:true,aiHost:'api.openai.com',aiKeyMissing:true}));
+  assert.equal(noKey.configured,false);assert.equal(noKey.keyMissing,true);
+  const oddHost=await B.aiStatus(health({status:'ok',aiConfigured:true,aiRemote:true,aiHost:'evil host/'}));
+  assert.equal(oddHost.configured,false,'an API service without a readable host is treated as not configured');
+  assert.equal((await B.aiStatus(health({status:'ok',aiConfigured:false}))).configured,false);
+  const starting=await B.aiStatus(async()=>({ok:false,status:503,json:async()=>({status:'starting'})}));
+  assert.equal(starting.starting,true);
+  assert.equal((await B.aiStatus(async()=>{throw new TypeError('fetch failed');})).error,'BACKEND_UNAVAILABLE');
+});
+test('a starting engine is told apart from a broken one',async()=>{
+  const request={type:'artt-check',text:'Teste',language:'pt-BR'};
+  assert.equal((await B.check(request,async()=>({ok:false,status:503,json:async()=>({error:'ENGINE_STARTING'})}))).error,'ENGINE_STARTING');
+  assert.equal((await B.check(request,async()=>({ok:false,status:503,json:async()=>({error:'ENGINE_UNAVAILABLE'})}))).error,'SERVER_ERROR');
 });
 test('rewrite request can be aborted when the editor snapshot changes',async()=>{
   const controller=new AbortController();
@@ -190,4 +226,37 @@ test('applied suggestion keeps the other findings of the last scan',()=>{
   assert.deepEqual(U.matchesAfterEdit([first,end,samePoint],end,'.'),[first]);
   assert.equal(U.sameMatch(second,{...second}),true);
   assert.equal(U.sameMatch(second,{...second,rule:{id:'Z'}}),false);
+});
+test('private fields are recognised by autocomplete tokens, names and a remembered password type',()=>{
+  const field=(attributes={},extra={})=>Object.assign(element('INPUT'),{type:'text',getAttribute:key=>attributes[key]??null},extra);
+  assert.equal(U.isEligible(field()),true);
+  assert.equal(U.isEligible(field({autocomplete:'billing cc-number'})),false,'tokens after a section or billing prefix count');
+  assert.equal(U.isEligible(field({autocomplete:'section-a one-time-code'})),false);
+  assert.equal(U.isEligible(field({inputmode:'numeric'})),false);
+  for (const id of ['userPin','pwd','passcode','apiKey','cardNumber','totp','iban','otp_code','codigoVerificacao','chavePix']) assert.equal(U.isEligible(field({},{id})),false,id);
+  for (const id of ['pinterest','opiniao','passagem','mensagem','comentario']) assert.equal(U.isEligible(field({},{id})),true,id);
+  assert.equal(U.isEligible(field({name:'email'})),false,'an e-mail address input is not prose');
+  const body=Object.assign(element('TEXTAREA'),{getAttribute:key=>key==='aria-label'?'Corpo do e-mail':null});
+  assert.equal(U.isEligible(body),true,'the body of an e-mail is prose');
+  const secret=field();secret.type='password';
+  assert.equal(U.isEligible(secret),false);
+  secret.type='text';
+  assert.equal(U.isEligible(secret),false,'"show password" does not turn a password into reviewable text');
+  const listed=field();
+  U.rememberPasswordFields({querySelectorAll:()=>[listed]});
+  assert.equal(U.isEligible(listed),false);
+});
+test('the personal dictionary is bounded: single words, limited length and count',()=>{
+  assert.deepEqual(U.cleanDictionary([' ARTT ','artt','duas palavras','x'.repeat(61),'',42,'Tocantins']),['artt','42','tocantins']);
+  assert.deepEqual(U.cleanDictionary('não é lista'),[]);
+  assert.equal(U.cleanDictionary(Array.from({length:6000},(_,i)=>'p'+i)).length,5000);
+});
+test('AI messages name the API service only when the text went there',()=>{
+  const M=require('../messages.js');
+  assert.match(M.aiError('AI_UNAVAILABLE'),/IA local está indisponível/);
+  assert.match(M.aiError('AI_UNAVAILABLE','api.openai.com'),/api\.openai\.com/);
+  assert.match(M.aiError('AI_KEY_MISSING'),/Configurar-IA-API\.command/);
+  assert.match(M.aiError('QUALQUER'),/Não foi possível/);
+  assert.match(M.checkError('ENGINE_STARTING'),/iniciando/);
+  assert.match(M.newToken(),/^[a-f0-9]{32}$/);
 });

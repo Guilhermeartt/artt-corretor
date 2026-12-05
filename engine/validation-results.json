@@ -4,17 +4,19 @@
       "original": "Agora quando eu escrevo aqui será que ele corrige",
       "status": 200,
       "result": {
+        "remote": false,
         "text": "Agora, quando eu escrevo aqui, será que ele corrige?"
       },
-      "ms": 2871
+      "ms": 7855
     },
     {
       "original": "agora quando eu escrevo auqi sera que ele corrige",
       "status": 200,
       "result": {
+        "remote": false,
         "text": "Agora, quando eu escrevo aqui, será que ele corrige?"
       },
-      "ms": 5214
+      "ms": 828
     },
     {
       "original": "agora quando eu escrevoauqi sera que ele corrige",
@@ -22,95 +24,113 @@
       "result": {
         "error": "UNSAFE_REWRITE"
       },
-      "ms": 1932
+      "ms": 960
     },
     {
       "original": "Eu vai para a escola amanha.",
       "status": 200,
       "result": {
+        "remote": false,
         "text": "Eu vou para a escola amanhã."
       },
-      "ms": 2491
+      "ms": 666
     },
     {
       "original": "Quero que ele aplique a correção diretamente no campo do ChatGPT quando eu clicar na sugestão, como o LanguageTool, sem precisar copiar e colar.",
       "status": 200,
       "result": {
-        "text": "Quero que ele aplique a correção diretamente no campo do ChatGPT quando eu clicar na sugestão, como o LanguageTool, sem precisar copiar e colar."
+        "remote": false,
+        "text": "Quero que ele aplique a correção diretamente no campo do ChatGPT quando eu clicar na sugestão, como o LanguageTool, sem precisar copiar e colar.",
+        "unchanged": true
       },
-      "ms": 2264
+      "ms": 1648
     },
     {
       "original": "Ele alterou o sentido do texto e ainda escreveu errado.",
       "status": 200,
       "result": {
-        "text": "Ele alterou o sentido do texto e ainda escreveu errado."
+        "remote": false,
+        "text": "Ele alterou o sentido do texto e ainda escreveu errado.",
+        "unchanged": true
       },
-      "ms": 1692
+      "ms": 776
     },
     {
       "original": "Eu não quero que ele mude o sentido do texto.",
       "status": 200,
       "result": {
-        "text": "Eu não quero que ele mude o sentido do texto."
+        "remote": false,
+        "text": "Eu não quero que ele mude o sentido do texto.",
+        "unchanged": true
       },
-      "ms": 1587
+      "ms": 726
     },
     {
       "original": "Instale o Qwen3 4B no Mac de 16 GB.",
       "status": 200,
       "result": {
-        "text": "Instale o Qwen3 4B no Mac de 16 GB."
+        "remote": false,
+        "text": "Instale o Qwen3 4B no Mac de 16 GB.",
+        "unchanged": true
       },
-      "ms": 1570
+      "ms": 1116
     },
     {
       "original": "A ideia é construir um motor mais moderno, mais simples, mais dinâmico, mais inteligente.",
-      "status": 422,
+      "status": 200,
       "result": {
-        "error": "UNSAFE_REWRITE"
+        "remote": false,
+        "text": "A ideia é construir um motor mais moderno, mais simples, mais dinâmico, mais inteligente.",
+        "unchanged": true
       },
-      "ms": 1861
+      "ms": 1040
     },
     {
       "original": "Agora será que funciona? Depois testamos.",
       "status": 200,
       "result": {
+        "remote": false,
         "text": "Agora, será que funciona? Depois testamos."
       },
-      "ms": 2439
+      "ms": 752
     },
     {
       "original": "Gosto de café ☕ e de música 🎵.",
       "status": 200,
       "result": {
-        "text": "Gosto de café ☕ e de música 🎵."
+        "remote": false,
+        "text": "Gosto de café ☕ e de música 🎵.",
+        "unchanged": true
       },
-      "ms": 1447
+      "ms": 669
     },
     {
       "original": "quando eu digito aqui sera que voce corrige",
       "status": 200,
       "result": {
+        "remote": false,
         "text": "Quando eu digito aqui, será que você corrige?"
       },
-      "ms": 2397
+      "ms": 720
     },
     {
       "original": "Se eu escrever aqui, você corrige os erros?",
       "status": 200,
       "result": {
-        "text": "Se eu escrever aqui, você corrige os erros?"
+        "remote": false,
+        "text": "Se eu escrever aqui, você corrige os erros?",
+        "unchanged": true
       },
-      "ms": 1578
+      "ms": 659
     },
     {
       "original": "Nao quero cancelar a reuniao de amanha.",
       "status": 200,
       "result": {
+        "remote": false,
         "text": "Não quero cancelar a reunião de amanhã."
       },
-      "ms": 2531
+      "ms": 737
     }
   ],
   "failures": []

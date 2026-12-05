@@ -2,6 +2,15 @@
 
 Preparado em 11 de outubro de 2026. Relatório estático desta entrega; a saúde atual é mostrada no painel **Saúde do sistema…** do app artt.
 
+> **Atualização de 5 de dezembro de 2026.** Este relatório registra a entrega de outubro; medições e contagens de testes são daquela data. Desde então:
+>
+> - **Melhorar com IA** pode usar, além do modelo local, um serviço compatível com a API da OpenAI, com a sua chave guardada no Keychain e confirmação do endereço a cada envio. A revisão normal continua só no computador.
+> - O LanguageTool interno usa uma porta de loopback sorteada a cada início (era a 8082).
+> - A IA local tem 45 segundos de prazo (eram 17), e um pedido novo cancela o anterior.
+> - Rever um texto depois de uma edição leva centésimos de segundo, porque o motor guarda na memória as frases já analisadas.
+>
+> O estado atual está no [README](../README.md), no [README do motor](../engine/README.md), em [SECURITY.md](../SECURITY.md) e na última seção de [VALIDACAO.md](../VALIDACAO.md).
+
 ## Configuração final e saúde
 
 Em **11/10/2026 às 19h10 (Brasília)**, `/v1/health` respondeu `status: ok`, `aiConfigured: true` e `aiModel: qwen3:4b`. O estado `ok` usa a disponibilidade do processo LanguageTool; uma chamada direta posterior a `127.0.0.1:8082/v2/languages` também respondeu HTTP 200. O Ollama local respondeu em `127.0.0.1:11434`: `/api/tags` listou `qwen3:4b` (2.497.293.931 bytes, Q4_K_M) e `qwen2.5:1.5b` (986.061.892 bytes); `/api/ps` mostrou Qwen3 carregado naquele instante. O modelo pode voltar a repouso automaticamente. Esta observação tem data e hora e não representa o estado atual após o registro.
@@ -32,14 +41,14 @@ Não há cobertura universal de edição inline: aplicativos com canvas, texto r
 ```text
 Extensão Chrome / Edge ─┐
                        ├─ Motor artt local ── LanguageTool ── sugestões
-Aplicativo macOS ───────┘                  └─ IA local opcional ── reescrita
+Aplicativo macOS ───────┘                  └─ IA opcional (local ou API) ── reescrita
 ```
 
 Os clientes preservam o contrato `/v2/check` e offsets em UTF-16. O motor próprio coordena o provedor linguístico; LanguageTool permanece responsável pela base ortográfica e gramatical. A evolução própria ocorre na coordenação, integração com clientes, cache e adaptador de IA.
 
-O cache preserva o texto completo: dividir frases arbitrariamente poderia alterar regras dependentes de contexto. Revisão idêntica pode ser reaproveitada; alteração no texto deve gerar uma nova análise.
+O cache do coordenador preserva o texto completo: dividir frases arbitrariamente poderia alterar regras dependentes de contexto. Revisão idêntica pode ser reaproveitada; alteração no texto gera uma nova análise, que desde 04/12/2026 reaproveita as frases já analisadas pelo LanguageTool (`cacheSize=8000`) e por isso leva centésimos de segundo.
 
-O coordenador artt atende em `127.0.0.1:8081` e usa LanguageTool em `127.0.0.1:8082`. O instalador compila o Java sem Maven ou Gradle; usa Gson já presente no pacote LanguageTool verificado. O processo artt inicia o processo LanguageTool, e o LaunchAgent administra o início na sessão do usuário.
+O coordenador artt atende em `127.0.0.1:8081` e usa o LanguageTool em uma porta de loopback sorteada a cada início (até 04/12/2026, a 8082 fixa). O instalador compila o Java sem Maven ou Gradle; usa Gson já presente no pacote LanguageTool verificado. O processo artt inicia o processo LanguageTool, e o LaunchAgent administra o início na sessão do usuário.
 
 O cache possui limite de 128 entradas e 4 MiB para chaves/respostas contabilizadas, com validade de 60 segundos. A chave preserva os bytes completos da requisição; pedidos idênticos simultâneos compartilham a análise. Não há arquivo de cache persistente.
 
@@ -139,7 +148,7 @@ A migração comparou o conteúdo da pasta de modelos de 3,2 GB com `rsync -acni
 4. LanguageTool revisa a alternativa. O motor compara regra, trecho e quantidade de ocorrências para recusar erros novos; só contar o total permitiria trocar um erro por outro.
 5. O cliente mostra a prévia. Uma proposta recusada retorna `422 / UNSAFE_REWRITE` e preserva o campo original; a interface informa que não conseguiu oferecer uma correção segura.
 
-Há uma geração por vez; um segundo pedido simultâneo recebe `429`. O modelo é mantido carregado por cinco minutos para reduzir o custo de recarregamento. O limite de entrada permanece em 4.000 unidades UTF-16. A geração tem prazo de 17 segundos, além das verificações locais; o cliente espera até 30 segundos. Texto longo ou modelo frio pode exceder o prazo e não produzir sugestão. Ortografia normal continua disponível se a IA falhar.
+Há uma geração por vez; um pedido novo cancela o anterior, que recebe `409 SUPERSEDED` (até 04/12/2026, o segundo pedido recebia `429`). O modelo é mantido carregado por cinco minutos para reduzir o custo de recarregamento. O limite de entrada permanece em 4.000 unidades UTF-16. A geração tem prazo de 45 segundos com o modelo local e 25 com a IA por API (eram 17), além das verificações locais; a extensão espera até 28 segundos e o aplicativo, até 70. Texto longo ou modelo frio pode exceder o prazo e não produzir sugestão. Ortografia normal continua disponível se a IA falhar.
 
 Na verificação real no Chrome após a atualização, o cartão artt apresentou a prévia “Agora, quando eu escrevo aqui, será que ele corrige?” para a frase original do print. [Ver captura da prévia com Qwen3](qwen3-correcao-conservadora.jpg). Essa verificação cobre a geração da prévia; o suporte anterior de aplicação direta e desfazer está descrito na seção ChatGPT.
 
@@ -159,7 +168,7 @@ A recusa da frase correta “A ideia é construir um motor mais moderno, mais si
 
 Os 12 pedidos aceitos levaram **1,45 a 5,21 segundos**, com mediana de **2,33 segundos** nessa amostra. O modelo já estava carregado durante o corpus. Uma medição separada com modelo inicialmente descarregado levou **3,25 s**; é uma observação isolada, não uma estimativa geral de partida fria. A mediana considerando as 14 requisições, inclusive as recusadas, foi **2,10 s**. A frase do print com pergunta levou **2,87 s**, a variante com “auqi sera” **5,21 s** e “Eu vai para a escola amanha.” **2,49 s**. Uma revisão normal durante a geração da IA respondeu em **845 ms**; é uma amostra de coexistência, não uma promessa de latência estável nem uma comparação antes/depois.
 
-Abaixo estão todas as entradas, saídas e recusas do [arquivo de resultados](../engine/validation-results.json). A métrica inclui a chamada ao motor e suas verificações; não inclui o tempo de o usuário ler e aplicar a prévia.
+Abaixo estão todas as entradas, saídas e recusas daquela execução. O [arquivo de resultados](../engine/validation-results.json) guarda sempre a execução mais recente de `tests/benchmark-ai.py` (hoje, a de 05/12/2026: 13 aceitas e 1 recusada). A métrica inclui a chamada ao motor e suas verificações; não inclui o tempo de o usuário ler e aplicar a prévia.
 
 | Texto original | Resultado observado | Tempo |
 | --- | --- | --- |
@@ -188,6 +197,7 @@ Abaixo estão todas as entradas, saídas e recusas do [arquivo de resultados](..
 - A identificação de campos sensíveis depende dos metadados fornecidos por sites e aplicativos. Não é garantia universal.
 - A revisão aceita até 20.000 unidades UTF-16. A captura via Acessibilidade pode ler o valor completo para revalidar a seleção e recusa campos acima de 200.000 unidades UTF-16.
 - Cache temporário deve permanecer em memória; logs não devem conter o texto revisado.
+- Desde 04/12/2026: com a IA por API configurada, o texto de **Melhorar com IA** segue do motor para o serviço escolhido, somente após clique e confirmação do endereço. A chave fica no Keychain do macOS. Sem essa configuração, nada sai do computador.
 
 ## Validação desta entrega
 
@@ -215,7 +225,7 @@ O dashboard foi renderizado no Chromium em 1.440 px e 390 px, com abas por cliqu
 
 A nova seção de IA do dashboard também foi renderizada em 1.440 px e 390 px, nos temas claro e escuro: sem overflow horizontal nem erros de JavaScript.
 
-Comandos de validação dos clientes: `node --test extension/tests/extension.test.js`, `python3 tests/run-browser.py` e `python3 tests/run-integration.py`. Os dois runners de navegador exercitam os mesmos 13 cenários; as contagens não devem ser somadas.
+Comandos de validação dos clientes: `node --test extension/tests/extension.test.js` e `python3 tests/run-browser.py`. Havia um segundo runner, `tests/run-integration.py`, que exercitava os mesmos 13 cenários; foi removido em 04/12/2026.
 
 ## Fontes e arquivos de referência
 
