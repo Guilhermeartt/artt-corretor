@@ -4,6 +4,8 @@ Versão **0.1.0** · código aberto sob a [licença MIT](LICENSE) · [como contr
 
 Uma extensão de navegador e um aplicativo macOS que revisam português usando o motor próprio **artt**, com LanguageTool como provedor linguístico. **A revisão acontece inteira no seu computador.** O botão **Melhorar com IA** é opcional e tem dois modos: um modelo instalado no próprio Mac (nada sai da máquina) ou, se você configurar, um serviço de API com a **sua** chave — nesse caso o texto só é enviado quando você clica e confirma. A primeira instalação precisa de internet para baixar o motor.
 
+<p align="center"><img src="docs/captura-sugestao.png" width="640" alt="Campo de texto com a palavra “sera” sublinhada, o indicador “artt · 2 sugestões” e o cartão do artt oferecendo a correção “será”"></p>
+
 ## Guia visual e relatório
 
 Abra [docs/dashboard.html](docs/dashboard.html) no navegador para acompanhar o funcionamento, a ativação e os caminhos de uso no Mac, navegador, Word e ChatGPT. O [relatório completo](docs/relatorio.md) registra arquitetura, testes e limites. A página é local e estática; não transmite dados nem apresenta status ao vivo.
@@ -59,6 +61,8 @@ A extensão espera 0,5 s depois que você para de digitar antes de revisar; o ap
 
 A revisão normal não usa IA. O botão **Melhorar com IA** pede uma versão corrigida do texto, mostra uma **prévia** e só aplica se você aceitar. Antes de mostrar, o motor confere a sugestão: se ela muda o sentido, perde números, nomes ou negações, ou cria erros novos, é descartada e o texto original fica como está.
 
+<p align="center"><img src="docs/captura-ia-local.png" width="640" alt="Cartão do artt com a sugestão da IA local: o texto original, a versão com vírgulas e ponto de interrogação, e os botões Aplicar no campo e Descartar"></p>
+
 **IA no seu Mac.** Instale o [Ollama](https://ollama.com/download/mac) e abra `engine/Instalar-IA.command`. O instalador copia o Ollama para a pasta do artt, baixa o modelo `qwen3:4b` (2,5 GB) se ele ainda não existir e testa uma resposta antes de concluir. Nada sai do computador. Se você guardar os modelos em um disco externo, o macOS pergunta uma vez se o Ollama pode acessar esse volume.
 
 **IA por API, com a sua chave.** Abra `engine/Configurar-IA-API.command` e siga as perguntas: endereço do serviço (o padrão é `https://api.openai.com/v1`; qualquer serviço compatível com a API da OpenAI serve), a chave e o nome do modelo. Um modelo de texto pequeno e rápido basta para corrigir parágrafos.
@@ -69,6 +73,10 @@ A revisão normal não usa IA. O botão **Melhorar com IA** pede uma versão cor
 - O motor limita os envios a 60 a cada 10 minutos e 500 por dia, para que nenhum erro gaste o seu crédito.
 - Para trocar ou apagar a chave, voltar para a IA local ou desativar a IA, abra o mesmo `Configurar-IA-API.command`. Desinstalar o motor também apaga a chave do Keychain.
 - O uso do serviço segue os termos, os [preços](https://developers.openai.com/api/docs/pricing) e a política de dados do provedor que você escolher.
+
+<p align="center"><img src="docs/captura-ia-api.png" width="640" alt="Cartão do artt perguntando “Enviar este texto para api.openai.com?”, com os botões Enviar para api.openai.com e Cancelar"></p>
+
+As capturas mostram a extensão em uma página de exemplo. Na última, o motor foi simulado como se estivesse configurado com o endereço padrão do configurador; nada foi enviado.
 
 ## Usar no navegador
 
